@@ -3,55 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Screen 5 Preview — About Screen</title>
+  <title>Screen 5 Preview — About Screen (Guardian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    .phone-light { --app-bg: #F7F9FC; --app-surface: #FFFFFF; --app-border: #E2E8F0; --app-text: #0F172A; --app-text-sec: #475569; }
-    .phone-dark { --app-bg: #121212; --app-surface: #1E1E1E; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; }
+    .phone-dark { --app-bg: #0F172A; --app-surface: #1E293B; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; --app-primary: #14B8A6; }
+    .phone-light { --app-bg: #F1F5F9; --app-surface: #FFFFFF; --app-border: #CBD5E1; --app-text: #0F172A; --app-text-sec: #475569; --app-primary: #0D9488; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
   <div class="max-w-4xl mx-auto space-y-5">
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-base font-semibold">Screen 5 Preview: AboutScreen</h1>
-        <p class="text-xs text-slate-400">Sms-Tracker · App overview, features, and SMS usage instructions</p>
+        <h1 class="text-base font-semibold">Screen 5 Preview: AboutScreen · Guardian Aesthetic</h1>
+        <p class="text-xs text-slate-400">Sms-Tracker · Security overview, capabilities, and SMS usage instructions</p>
       </div>
       <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950 text-xs">
-        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
         <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
       </div>
     </div>
 
     <div class="flex justify-center">
-      <div id="phone" class="phone-light w-full max-w-[380px] h-[740px] rounded-[34px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200" style="background: var(--app-bg); color: var(--app-text);">
+      <div id="phone" class="phone-dark w-full max-w-[390px] h-[740px] rounded-[36px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200 shadow-2xl" style="background: var(--app-bg); color: var(--app-text);">
         <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono">
           <span>09:41</span>
           <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-sec);"><span>5G</span><span>100%</span></div>
         </div>
 
         <div class="px-4 py-3 flex items-center gap-3 border-b" style="border-color: var(--app-border); background: var(--app-surface);">
-          <span class="text-lg">←</span>
-          <span class="text-base font-semibold">About</span>
+          <a href="screen2_home_preview.html" class="text-lg hover:opacity-75">←</a>
+          <span class="text-base font-bold">About Guardian</span>
         </div>
 
-        <div class="p-5 space-y-4 overflow-y-auto">
-          <h2 class="text-xl font-bold">Sms Tracker</h2>
-          <p class="text-sm leading-relaxed" style="color: var(--app-text-sec);">
-            Sms Tracker is mobile finding app which help you to find even if its offline by sending sms to the lost mobile. App can reply back to sender via sms.
-          </p>
-          <div class="space-y-1">
-            <h3 class="text-sm font-semibold">Features</h3>
-            <ul class="text-xs space-y-1 list-disc pl-4" style="color: var(--app-text-sec);">
-              <li>Switch between silent, vibrate, ringing mode.</li>
-              <li>Send location to sender (Works only when location is ON)</li>
-              <li>Change Lock Screen wallpaper with helping message</li>
+        <div class="p-4 space-y-4 overflow-y-auto">
+          <div class="rounded-2xl p-4 border space-y-2" style="background: var(--app-surface); border-color: var(--app-border);">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: rgba(20,184,166,0.16); color: var(--app-primary);">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <h2 class="text-base font-bold">Sms Tracker</h2>
+                <div class="text-[10px] uppercase tracking-wider font-semibold" style="color: var(--app-primary);">Offline Recovery Utility</div>
+              </div>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--app-text-sec);">
+              Sms Tracker helps you locate and control a lost phone even when mobile data or Wi-Fi is off, using simple SMS triggers and automatic SMS replies.
+            </p>
+          </div>
+
+          <div class="rounded-2xl p-4 border space-y-2.5" style="background: var(--app-surface); border-color: var(--app-border);">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--app-primary);">Capabilities</h3>
+            <ul class="text-xs space-y-2" style="color: var(--app-text-sec);">
+              <li class="flex items-start gap-2"><span class="text-amber-400">•</span> Switch between Silent, Vibrate, and Max Ringing mode.</li>
+              <li class="flex items-start gap-2"><span class="text-emerald-400">•</span> Reply with GPS location via SMS (requires Location ON).</li>
+              <li class="flex items-start gap-2"><span class="text-teal-400">•</span> Update Lock Screen wallpaper with an owner recovery message.</li>
             </ul>
           </div>
-          <div class="space-y-1">
-            <h3 class="text-sm font-semibold">How it works</h3>
+
+          <div class="rounded-2xl p-4 border space-y-2" style="background: var(--app-surface); border-color: var(--app-border);">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--app-primary);">How it works</h3>
             <p class="text-xs leading-relaxed" style="color: var(--app-text-sec);">
-              Users have to set the command for each function and enable the switch by granting necessary permission. In case of phone lost, user can send SMS with the same command to the lost phone to activate that function.
+              Set a keyword for each function and enable its switch by granting the required permissions. If your phone is misplaced, send an SMS containing that exact keyword from any phone to trigger the action.
             </p>
           </div>
         </div>
@@ -62,14 +74,14 @@
     function setTheme(mode) {
       const phone = document.getElementById('phone');
       phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
-      document.getElementById('btn-light').className = mode === 'light'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
-        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
       document.getElementById('btn-dark').className = mode === 'dark'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+      document.getElementById('btn-light').className = mode === 'light'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
         : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
     }
-    setTheme('light');
+    setTheme('dark');
   </script>
 </body>
 </html>

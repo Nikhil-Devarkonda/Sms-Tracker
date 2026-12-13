@@ -10,7 +10,15 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +26,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
@@ -34,28 +48,44 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nikhidev.smstacker.R
 import com.nikhidev.smstacker.data.AppSettings
 import com.nikhidev.smstacker.data.SoundMode
+import com.nikhidev.smstacker.ui.theme.GuardianAmber
+import com.nikhidev.smstacker.ui.theme.GuardianEmerald
+import com.nikhidev.smstacker.ui.theme.GuardianSky
+import com.nikhidev.smstacker.ui.theme.GuardianTeal
 import com.nikhidev.smstacker.ui.theme.SmsTrackerTheme
 
 @Composable
@@ -148,16 +178,11 @@ fun HomeScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && (fineGranted || coarseGranted)) {
             locationPermissionLauncher.launch(
                 arrayOf(
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION,
                     Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_BACKGROUND_LOCATION
                 )
             )
-            Toast.makeText(
-                context,
-                "Go to App Info -> Permission -> Location -> Allow all the time",
-                Toast.LENGTH_LONG
-            ).show()
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -165,23 +190,20 @@ fun HomeScreen(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
-            Toast.makeText(
-                context,
-                "Select Precise Location and Allow all the time",
-                Toast.LENGTH_LONG
-            ).show()
         }
         return false
     }
 
     fun ensureWallpaperPermission(): Boolean {
-        val granted = ContextCompat.checkSelfPermission(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return true
+        }
+        val storageGranted = ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.SET_WALLPAPER
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
         ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            Toast.makeText(context, "Wallpaper Permission is required", Toast.LENGTH_SHORT).show()
-            wallpaperPermissionLauncher.launch(Manifest.permission.SET_WALLPAPER)
+        if (!storageGranted) {
+            wallpaperPermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return false
         }
         return true
@@ -204,7 +226,7 @@ fun HomeScreen(
         onLocationToggle = { enabled ->
             if (!enabled) {
                 viewModel.setLocationEnabled(false)
-            } else if (ensureLocationPermissions() && ensureSmsPermissions()) {
+            } else if (ensureSmsPermissions() && ensureLocationPermissions()) {
                 viewModel.setLocationEnabled(true)
             }
         },
@@ -235,11 +257,67 @@ fun HomeScreenContent(
 ) {
     val sound = uiState.settings.soundVibrate
     val findPhone = uiState.settings.findPhone
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+
+    val activeCommands = buildList {
+        if (sound.silentEnabled) add("Silent: ${sound.silentCommand}")
+        if (sound.volumeEnabled) add("Max Vol: ${sound.volumeCommand}")
+        if (sound.vibrateEnabled) add("Vibrate: ${sound.vibrateCommand}")
+        if (findPhone.locationEnabled) add("Location: ${findPhone.command}")
+        if (findPhone.wallpaperEnabled) add("Wallpaper: ${findPhone.command}")
+    }
+
+    fun copyCommands() {
+        val payload = if (activeCommands.isEmpty()) {
+            "No active SMS commands"
+        } else {
+            activeCommands.joinToString("\n")
+        }
+        clipboardManager.setText(AnnotatedString(payload))
+        Toast.makeText(context, "Active commands copied", Toast.LENGTH_SHORT).show()
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(id = R.string.app_name)) },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(id = R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "GUARDIAN",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                },
                 actions = {
                     IconButton(
                         onClick = onNavigateToAbout,
@@ -250,7 +328,10 @@ fun HomeScreenContent(
                             contentDescription = stringResource(id = R.string.About)
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
         }
     ) { padding ->
@@ -262,22 +343,31 @@ fun HomeScreenContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            GuardianStatusHeader(
+                activeCount = activeCommands.size,
+                onCopyClick = ::copyCommands
+            )
+
+            // Audio Alerts / Sound & Vibration Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Sound & Vibration",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                    CategoryHeader(
+                        title = "Sound & Vibration",
+                        badgeText = "AUDIO ALERTS",
+                        accentColor = GuardianAmber
                     )
 
                     CommandToggleRow(
                         icon = Icons.Default.NotificationsOff,
+                        iconTint = GuardianAmber,
                         label = "Silent Mode",
                         command = sound.silentCommand,
                         enabled = sound.silentEnabled,
@@ -289,6 +379,7 @@ fun HomeScreenContent(
 
                     CommandToggleRow(
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
+                        iconTint = GuardianSky,
                         label = "Max Ring Volume",
                         command = sound.volumeCommand,
                         enabled = sound.volumeEnabled,
@@ -300,6 +391,7 @@ fun HomeScreenContent(
 
                     CommandToggleRow(
                         icon = Icons.Default.Vibration,
+                        iconTint = GuardianAmber,
                         label = "Vibrate Mode",
                         command = sound.vibrateCommand,
                         enabled = sound.vibrateEnabled,
@@ -311,18 +403,21 @@ fun HomeScreenContent(
                 }
             }
 
+            // Device Recovery / Find My Phone Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Find My Phone",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                    CategoryHeader(
+                        title = "Find My Phone",
+                        badgeText = "DEVICE RECOVERY",
+                        accentColor = GuardianEmerald
                     )
 
                     OutlinedTextField(
@@ -330,6 +425,7 @@ fun HomeScreenContent(
                         onValueChange = onFindPhoneCommandChange,
                         label = { Text("Trigger SMS Command") },
                         singleLine = true,
+                        textStyle = TextStyle(fontFamily = FontFamily.Monospace),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_find_phone")
@@ -337,6 +433,7 @@ fun HomeScreenContent(
 
                     SimpleToggleRow(
                         icon = Icons.Default.MyLocation,
+                        iconTint = GuardianEmerald,
                         label = "Send Location via SMS",
                         checked = findPhone.locationEnabled,
                         switchTag = "switch_location",
@@ -345,66 +442,157 @@ fun HomeScreenContent(
 
                     SimpleToggleRow(
                         icon = Icons.Default.Wallpaper,
+                        iconTint = GuardianTeal,
                         label = "Change Lock Screen Wallpaper",
                         checked = findPhone.wallpaperEnabled,
                         switchTag = "switch_wallpaper",
                         onCheckedChange = onWallpaperToggle
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     Button(
                         onClick = onNavigateToSetWallpaper,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("btn_set_wallpaper")
                     ) {
-                        Text("Configure Wallpaper Message")
+                        Text(
+                            text = "Configure Wallpaper Message",
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
+            }
+
+            CommandCheatSheetCard(
+                activeCommands = activeCommands,
+                onCopyClick = ::copyCommands
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuardianStatusHeader(
+    activeCount: Int,
+    onCopyClick: () -> Unit
+) {
+    val isArmed = activeCount > 0
+    val accent = if (isArmed) MaterialTheme.colorScheme.primary else GuardianAmber
+    val dotColor = if (isArmed) GuardianEmerald else GuardianAmber
+
+    val infiniteTransition = rememberInfiniteTransition(label = "status_pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.28f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accent.copy(alpha = 0.18f),
+                            GuardianSky.copy(alpha = 0.08f)
+                        )
+                    )
+                )
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(44.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isArmed) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .scale(pulseScale)
+                                .background(accent.copy(alpha = 0.22f), CircleShape)
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = CircleShape,
+                        color = accent
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(dotColor, CircleShape)
+                        )
+                        Text(
+                            text = if (isArmed) "ARMED • Listening for SMS" else "PAUSED • No triggers active",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = "$activeCount of 5 triggers active",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = onCopyClick,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+            ) {
+                Text(
+                    text = "Copy",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CommandToggleRow(
-    icon: ImageVector,
-    label: String,
-    command: String,
-    enabled: Boolean,
-    switchTag: String,
-    inputTag: String,
-    onToggle: (Boolean) -> Unit,
-    onCommandChange: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SimpleToggleRow(
-            icon = icon,
-            label = label,
-            checked = enabled,
-            switchTag = switchTag,
-            onCheckedChange = onToggle
-        )
-        OutlinedTextField(
-            value = command,
-            onValueChange = onCommandChange,
-            label = { Text("SMS Command") },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(inputTag)
-        )
-    }
-}
-
-@Composable
-private fun SimpleToggleRow(
-    icon: ImageVector,
-    label: String,
-    checked: Boolean,
-    switchTag: String,
-    onCheckedChange: (Boolean) -> Unit
+private fun CategoryHeader(
+    title: String,
+    badgeText: String,
+    accentColor: Color
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -413,23 +601,229 @@ private fun SimpleToggleRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = null)
-            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(accentColor, CircleShape)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(switchTag)
-        )
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = accentColor.copy(alpha = 0.14f)
+        ) {
+            Text(
+                text = badgeText,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = accentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommandToggleRow(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    command: String,
+    enabled: Boolean,
+    switchTag: String,
+    inputTag: String,
+    onToggle: (Boolean) -> Unit,
+    onCommandChange: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(iconTint.copy(alpha = 0.15f), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.testTag(switchTag)
+                )
+            }
+            OutlinedTextField(
+                value = command,
+                onValueChange = onCommandChange,
+                label = { Text("SMS Command") },
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(inputTag)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SimpleToggleRow(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    checked: Boolean,
+    switchTag: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(iconTint.copy(alpha = 0.15f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.testTag(switchTag)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommandCheatSheetCard(
+    activeCommands: List<String>,
+    onCopyClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "COMMAND CHEAT-SHEET",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = onCopyClick) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("Copy All")
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (activeCommands.isEmpty()) {
+                        Text(
+                            text = "Enable at least one command to generate your cheat-sheet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        activeCommands.forEach { line ->
+                            Text(
+                                text = "• $line",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun HomeScreenPreview() {
-    SmsTrackerTheme {
+    SmsTrackerTheme(darkTheme = true) {
         HomeScreenContent(
             uiState = HomeUiState(settings = AppSettings(), wallpaperExists = false),
             onSoundToggle = { _, _ -> },

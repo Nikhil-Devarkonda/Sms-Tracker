@@ -3,54 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Screen 3 Preview — Set Wallpaper</title>
+  <title>Screen 3 Preview — Set Wallpaper (Guardian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    .phone-light { --app-bg: #F7F9FC; --app-surface: #FFFFFF; --app-border: #E2E8F0; --app-text: #0F172A; --app-text-sec: #475569; --app-primary: #039BE5; --app-on-primary: #FFFFFF; }
-    .phone-dark { --app-bg: #121212; --app-surface: #1E1E1E; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; --app-primary: #38BDF8; --app-on-primary: #0F172A; }
+    .phone-dark { --app-bg: #0F172A; --app-surface: #1E293B; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; --app-primary: #14B8A6; --app-on-primary: #042F2E; }
+    .phone-light { --app-bg: #F1F5F9; --app-surface: #FFFFFF; --app-border: #CBD5E1; --app-text: #0F172A; --app-text-sec: #475569; --app-primary: #0D9488; --app-on-primary: #FFFFFF; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
   <div class="max-w-4xl mx-auto space-y-5">
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-base font-semibold">Screen 3 Preview: SetWallpaperScreen</h1>
-        <p class="text-xs text-slate-400">Live message preview · Renders to lock_wallpaper.jpg via WallpaperGenerator</p>
+        <h1 class="text-base font-semibold">Screen 3 Preview: SetWallpaperScreen · Guardian Aesthetic</h1>
+        <p class="text-xs text-slate-400">Live lock-screen mockup preview · Renders to lock_wallpaper.jpg via WallpaperGenerator</p>
       </div>
       <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950 text-xs">
-        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
         <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
       </div>
     </div>
 
     <div class="flex justify-center">
-      <div id="phone" class="phone-light w-full max-w-[380px] h-[740px] rounded-[34px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200" style="background: var(--app-bg); color: var(--app-text);">
+      <div id="phone" class="phone-dark w-full max-w-[390px] h-[740px] rounded-[36px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200 shadow-2xl" style="background: var(--app-bg); color: var(--app-text);">
         <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono">
           <span>09:41</span>
           <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-sec);"><span>5G</span><span>100%</span></div>
         </div>
 
         <div class="px-4 py-3 flex items-center gap-3 border-b" style="border-color: var(--app-border); background: var(--app-surface);">
-          <span class="text-lg">←</span>
-          <span class="text-base font-semibold">Lock Screen Wallpaper</span>
+          <a href="screen2_home_preview.html" class="text-lg hover:opacity-75">←</a>
+          <div>
+            <div class="text-base font-bold leading-tight">Lock Screen Wallpaper</div>
+            <div class="text-[10px] uppercase tracking-wider font-semibold" style="color: var(--app-primary);">Recovery Notice</div>
+          </div>
         </div>
 
-        <div class="p-4 space-y-4">
-          <div id="preview-box" class="w-full h-56 rounded-xl bg-[#121212] text-white flex items-center justify-center p-6 text-center text-sm whitespace-pre-line font-medium">This mobile is lost by
+        <div class="p-4 space-y-4 flex-1 flex flex-col">
+          <!-- Simulated Lock Screen Card -->
+          <div class="w-full rounded-2xl border p-4 flex flex-col items-center justify-between text-center bg-gradient-to-b from-slate-900 to-slate-950 text-white min-h-[250px]" style="border-color: rgba(20,184,166,0.35);">
+            <div class="space-y-0.5">
+              <div class="text-3xl font-bold tracking-tight font-mono">09:41</div>
+              <div class="text-[11px] text-slate-400">Sun, Dec 13</div>
+            </div>
+            <div id="preview-box" class="my-3 w-full rounded-xl p-3.5 text-xs whitespace-pre-line font-medium border bg-slate-900/80" style="border-color: rgba(20,184,166,0.3);">This mobile is lost by
 owner
 Please call
 {}
  to return it</div>
+            <div class="text-[10px] tracking-widest uppercase font-semibold text-teal-400">Guardian Lock Active</div>
+          </div>
 
-          <textarea id="msg-input" rows="4" oninput="syncPreview()" class="w-full p-3 text-xs rounded-lg border bg-transparent" style="border-color: var(--app-border);">This mobile is lost by
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium" style="color: var(--app-text-sec);">Help Message</label>
+            <textarea id="msg-input" rows="4" oninput="syncPreview()" class="w-full p-3 text-xs rounded-xl border bg-transparent focus:outline-none" style="border-color: var(--app-border);">This mobile is lost by
 owner
 Please call
 {}
  to return it</textarea>
+          </div>
 
-          <div class="flex gap-3">
-            <button class="flex-1 py-2.5 rounded-full text-xs font-semibold border" style="border-color: var(--app-primary); color: var(--app-primary);">Preview</button>
-            <button class="flex-1 py-2.5 rounded-full text-xs font-semibold" style="background: var(--app-primary); color: var(--app-on-primary);">Set Wallpaper</button>
+          <div class="flex gap-3 pt-1">
+            <a href="screen4_wallpaper_preview.html" class="flex-1 py-2.5 rounded-xl text-center text-xs font-bold border transition hover:opacity-80" style="border-color: var(--app-primary); color: var(--app-primary);">Fullscreen</a>
+            <button class="flex-1 py-2.5 rounded-xl text-xs font-bold transition hover:opacity-90" style="background: var(--app-primary); color: var(--app-on-primary);">Set Wallpaper</button>
           </div>
         </div>
       </div>
@@ -64,14 +78,14 @@ Please call
     function setTheme(mode) {
       const phone = document.getElementById('phone');
       phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
-      document.getElementById('btn-light').className = mode === 'light'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
-        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
       document.getElementById('btn-dark').className = mode === 'dark'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+      document.getElementById('btn-light').className = mode === 'light'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
         : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
     }
-    setTheme('light');
+    setTheme('dark');
   </script>
 </body>
 </html>

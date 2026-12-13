@@ -3,35 +3,95 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Screen 2 Preview — Home Screen</title>
+  <title>Screen 2 Preview — Home Screen (Guardian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    .phone-light { --app-bg: #F7F9FC; --app-surface: #FFFFFF; --app-border: #E2E8F0; --app-text: #0F172A; --app-text-sec: #475569; --app-primary: #039BE5; --app-on-primary: #FFFFFF; }
-    .phone-dark { --app-bg: #121212; --app-surface: #1E1E1E; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; --app-primary: #38BDF8; --app-on-primary: #0F172A; }
+    .phone-dark {
+      --app-bg: #0F172A;
+      --app-surface: #1E293B;
+      --app-surface-2: #273549;
+      --app-border: #334155;
+      --app-text: #F8FAFC;
+      --app-text-sec: #94A3B8;
+      --app-primary: #14B8A6;
+      --app-on-primary: #042F2E;
+      --app-blue: #38BDF8;
+      --app-amber: #F59E0B;
+      --app-emerald: #10B981;
+    }
+    .phone-light {
+      --app-bg: #F1F5F9;
+      --app-surface: #FFFFFF;
+      --app-surface-2: #F8FAFC;
+      --app-border: #CBD5E1;
+      --app-text: #0F172A;
+      --app-text-sec: #475569;
+      --app-primary: #0D9488;
+      --app-on-primary: #FFFFFF;
+      --app-blue: #0284C7;
+      --app-amber: #D97706;
+      --app-emerald: #059669;
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.35); opacity: 0.15; }
+    }
+    .pulse-ring { animation: pulseRing 2.2s ease-in-out infinite; }
+
+    /* Custom Material 3-like Switch */
+    .m3-switch {
+      appearance: none;
+      width: 44px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #475569;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+    .m3-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #F8FAFC;
+      transition: transform 0.2s ease;
+    }
+    .m3-switch:checked {
+      background: var(--app-primary);
+    }
+    .m3-switch:checked::after {
+      transform: translateX(20px);
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
   <div class="max-w-4xl mx-auto space-y-5">
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-base font-semibold">Screen 2 Preview: HomeScreen</h1>
-        <p class="text-xs text-slate-400">Sms-Tracker · Sound &amp; Vibration + Find My Phone · Interactive switches &amp; command inputs</p>
+        <h1 class="text-base font-semibold">Screen 2 Preview: HomeScreen · Guardian Aesthetic</h1>
+        <p class="text-xs text-slate-400">Sms-Tracker · Security-First UI · Interactive toggles, live status pulse &amp; cheat-sheet</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950">
-          <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
           <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+          <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
         </div>
-        <select onchange="applyPreset(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-100">
-          <option value="default">Preset: Default (All Off)</option>
-          <option value="all_on">Preset: All Enabled</option>
+        <select id="preset-select" onchange="applyPreset(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-100">
+          <option value="all_on">Preset: Armed (All Enabled)</option>
+          <option value="default">Preset: Paused (All Off)</option>
           <option value="custom">Preset: Custom Commands</option>
         </select>
       </div>
     </div>
 
     <div class="flex justify-center">
-      <div id="phone" class="phone-light w-full max-w-[380px] rounded-[34px] border-4 border-slate-700 overflow-hidden transition-colors duration-200" style="background: var(--app-bg); color: var(--app-text);">
+      <div id="phone" class="phone-dark w-full max-w-[390px] rounded-[36px] border-4 border-slate-700 overflow-hidden transition-colors duration-200 shadow-2xl" style="background: var(--app-bg); color: var(--app-text);">
+        <!-- Status Bar -->
         <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono">
           <span>09:41</span>
           <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-sec);">
@@ -42,76 +102,171 @@
 
         <!-- TopAppBar -->
         <div class="px-4 py-3 flex items-center justify-between border-b" style="border-color: var(--app-border); background: var(--app-surface);">
-          <span class="text-lg font-semibold">Sms Tracker</span>
-          <button title="About" class="p-1.5 rounded-full hover:opacity-75" style="color: var(--app-text-sec);">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: rgba(20, 184, 166, 0.16); color: var(--app-primary);">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <div class="text-base font-bold leading-tight">Sms Tracker</div>
+              <div class="text-[10px] tracking-wider uppercase font-semibold" style="color: var(--app-primary);">Guardian</div>
+            </div>
+          </div>
+          <a href="screen5_about_preview.html" title="About" class="p-2 rounded-full hover:opacity-75 transition" style="color: var(--app-text-sec);">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          </button>
+          </a>
         </div>
 
         <div class="p-4 space-y-4">
-          <!-- Sound & Vibration Card -->
-          <div class="rounded-2xl p-4 space-y-3 shadow-sm border" style="background: var(--app-surface); border-color: var(--app-border);">
-            <div class="text-sm font-semibold">Sound &amp; Vibration</div>
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm">Silent Mode</span>
-                <input id="sw-silent" type="checkbox" class="w-5 h-5 accent-sky-500 cursor-pointer" />
+          <!-- Status Pulse Header -->
+          <div id="status-card" class="rounded-2xl p-4 border relative overflow-hidden" style="background: linear-gradient(135deg, rgba(20,184,166,0.16), rgba(56,189,248,0.08)); border-color: rgba(20,184,166,0.35);">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
+                  <span id="pulse-bg" class="pulse-ring absolute inset-0 rounded-full" style="background: var(--app-primary);"></span>
+                  <div id="shield-badge" class="relative w-9 h-9 rounded-full flex items-center justify-center" style="background: var(--app-primary); color: var(--app-on-primary);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span id="status-dot" class="w-2 h-2 rounded-full" style="background: var(--app-emerald);"></span>
+                    <span id="status-title" class="text-xs font-bold tracking-wide uppercase">ARMED • Listening for SMS</span>
+                  </div>
+                  <div id="status-sub" class="text-[11px] mt-0.5" style="color: var(--app-text-sec);">5 of 5 triggers active</div>
+                </div>
               </div>
-              <input id="cmd-silent" type="text" value="sms#silent" class="w-full px-3 py-2 text-xs rounded-lg border bg-transparent" style="border-color: var(--app-border);" />
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm">Max Ring Volume</span>
-                <input id="sw-volume" type="checkbox" class="w-5 h-5 accent-sky-500 cursor-pointer" />
-              </div>
-              <input id="cmd-volume" type="text" value="sms#volume" class="w-full px-3 py-2 text-xs rounded-lg border bg-transparent" style="border-color: var(--app-border);" />
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm">Vibrate Mode</span>
-                <input id="sw-vibrate" type="checkbox" class="w-5 h-5 accent-sky-500 cursor-pointer" />
-              </div>
-              <input id="cmd-vibrate" type="text" value="sms#vibrate" class="w-full px-3 py-2 text-xs rounded-lg border bg-transparent" style="border-color: var(--app-border);" />
+              <button onclick="copyCheatSheet()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition hover:opacity-85 shrink-0" style="border-color: rgba(20,184,166,0.4); color: var(--app-primary); background: var(--app-surface);">
+                Copy
+              </button>
             </div>
           </div>
 
-          <!-- Find My Phone Card -->
-          <div class="rounded-2xl p-4 space-y-3 shadow-sm border" style="background: var(--app-surface); border-color: var(--app-border);">
-            <div class="text-sm font-semibold">Find My Phone</div>
-            <input id="cmd-find" type="text" value="sms#find_phone" class="w-full px-3 py-2 text-xs rounded-lg border bg-transparent" style="border-color: var(--app-border);" />
+          <!-- AUDIO ALERTS -->
+          <div class="rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
             <div class="flex items-center justify-between">
-              <span class="text-sm">Send Location via SMS</span>
-              <input id="sw-location" type="checkbox" class="w-5 h-5 accent-sky-500 cursor-pointer" />
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background: var(--app-amber);"></span>
+                <span class="text-[11px] font-bold tracking-wider uppercase" style="color: var(--app-amber);">Audio Alerts</span>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full" style="background: var(--app-surface-2); color: var(--app-text-sec);">Ringer &amp; DND</span>
             </div>
+
+            <!-- Silent Mode -->
+            <div class="rounded-xl p-3 space-y-2 border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(245, 158, 11, 0.15); color: var(--app-amber);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                  </div>
+                  <span class="text-sm font-medium">Silent Mode</span>
+                </div>
+                <input id="sw-silent" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+              </div>
+              <input id="cmd-silent" type="text" oninput="updateStatus()" value="sms#silent" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-blue);" />
+            </div>
+
+            <!-- Max Ring Volume -->
+            <div class="rounded-xl p-3 space-y-2 border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(56, 189, 248, 0.15); color: var(--app-blue);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  </div>
+                  <span class="text-sm font-medium">Max Ring Volume</span>
+                </div>
+                <input id="sw-volume" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+              </div>
+              <input id="cmd-volume" type="text" oninput="updateStatus()" value="sms#volume" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-blue);" />
+            </div>
+
+            <!-- Vibrate Mode -->
+            <div class="rounded-xl p-3 space-y-2 border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(245, 158, 11, 0.15); color: var(--app-amber);">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8M21 8v8"/></svg>
+                  </div>
+                  <span class="text-sm font-medium">Vibrate Mode</span>
+                </div>
+                <input id="sw-vibrate" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+              </div>
+              <input id="cmd-vibrate" type="text" oninput="updateStatus()" value="sms#vibrate" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-blue);" />
+            </div>
+          </div>
+
+          <!-- DEVICE RECOVERY -->
+          <div class="rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
             <div class="flex items-center justify-between">
-              <span class="text-sm">Change Lock Screen Wallpaper</span>
-              <input id="sw-wallpaper" type="checkbox" class="w-5 h-5 accent-sky-500 cursor-pointer" />
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background: var(--app-emerald);"></span>
+                <span class="text-[11px] font-bold tracking-wider uppercase" style="color: var(--app-emerald);">Device Recovery</span>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full" style="background: var(--app-surface-2); color: var(--app-text-sec);">GPS &amp; Lock</span>
             </div>
-            <button class="w-full py-2.5 rounded-full text-xs font-semibold transition" style="background: var(--app-primary); color: var(--app-on-primary);">
+
+            <div class="space-y-1">
+              <label class="text-[11px] font-medium" style="color: var(--app-text-sec);">Recovery SMS Keyword</label>
+              <input id="cmd-find" type="text" oninput="updateStatus()" value="sms#find_phone" class="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-primary);" />
+            </div>
+
+            <div class="rounded-xl p-3 flex items-center justify-between border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(16, 185, 129, 0.15); color: var(--app-emerald);">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                </div>
+                <span class="text-sm font-medium">Send Location via SMS</span>
+              </div>
+              <input id="sw-location" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+            </div>
+
+            <div class="rounded-xl p-3 flex items-center justify-between border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(20, 184, 166, 0.15); color: var(--app-primary);">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </div>
+                <span class="text-sm font-medium">Lock Screen Wallpaper</span>
+              </div>
+              <input id="sw-wallpaper" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+            </div>
+
+            <a href="screen3_set_wallpaper_preview.html" class="block w-full py-2.5 rounded-xl text-center text-xs font-bold transition hover:opacity-90" style="background: var(--app-primary); color: var(--app-on-primary);">
               Configure Wallpaper Message
-            </button>
+            </a>
+          </div>
+
+          <!-- Command Cheat-Sheet -->
+          <div class="rounded-2xl p-4 space-y-2.5 border" style="background: var(--app-surface); border-color: var(--app-border);">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--app-text-sec);">Command Cheat-Sheet</span>
+              <button id="copy-toast" onclick="copyCheatSheet()" class="text-[11px] font-semibold flex items-center gap-1" style="color: var(--app-primary);">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span id="copy-label">Copy All</span>
+              </button>
+            </div>
+            <div id="cheat-sheet" class="text-[11px] font-mono space-y-1 p-2.5 rounded-xl border" style="background: var(--app-bg); border-color: var(--app-border); color: var(--app-text-sec);"></div>
           </div>
         </div>
       </div>
     </div>
   </div>
+
   <script>
     function setTheme(mode) {
       const phone = document.getElementById('phone');
       phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
-      document.getElementById('btn-light').className = mode === 'light'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
-        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
       document.getElementById('btn-dark').className = mode === 'dark'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+      document.getElementById('btn-light').className = mode === 'light'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
         : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
     }
+
     function applyPreset(p) {
       const on = p === 'all_on' || p === 'custom';
-      ['sw-silent','sw-volume','sw-vibrate','sw-location','sw-wallpaper'].forEach(id => document.getElementById(id).checked = on);
+      ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper'].forEach(id => {
+        document.getElementById(id).checked = on;
+      });
       if (p === 'custom') {
         document.getElementById('cmd-silent').value = '#quiet';
         document.getElementById('cmd-volume').value = '#ringmax';
@@ -123,8 +278,47 @@
         document.getElementById('cmd-vibrate').value = 'sms#vibrate';
         document.getElementById('cmd-find').value = 'sms#find_phone';
       }
+      updateStatus();
     }
-    setTheme('light');
+
+    function getActiveLines() {
+      const lines = [];
+      if (document.getElementById('sw-silent').checked) lines.push(`Silent: ${document.getElementById('cmd-silent').value}`);
+      if (document.getElementById('sw-volume').checked) lines.push(`Max Vol: ${document.getElementById('cmd-volume').value}`);
+      if (document.getElementById('sw-vibrate').checked) lines.push(`Vibrate: ${document.getElementById('cmd-vibrate').value}`);
+      if (document.getElementById('sw-location').checked) lines.push(`Location: ${document.getElementById('cmd-find').value}`);
+      if (document.getElementById('sw-wallpaper').checked) lines.push(`Wallpaper: ${document.getElementById('cmd-find').value}`);
+      return lines;
+    }
+
+    function updateStatus() {
+      const ids = ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper'];
+      const count = ids.filter(id => document.getElementById(id).checked).length;
+      const armed = count > 0;
+
+      document.getElementById('status-title').textContent = armed ? 'ARMED • Listening for SMS' : 'PAUSED • No triggers active';
+      document.getElementById('status-sub').textContent = `${count} of 5 triggers active`;
+      document.getElementById('pulse-bg').style.display = armed ? 'block' : 'none';
+      document.getElementById('status-dot').style.background = armed ? 'var(--app-emerald)' : 'var(--app-amber)';
+
+      const lines = getActiveLines();
+      const sheet = document.getElementById('cheat-sheet');
+      sheet.innerHTML = lines.length
+        ? lines.map(l => `<div>• ${l}</div>`).join('')
+        : '<div class="opacity-60">Enable at least one command to generate cheat-sheet.</div>';
+    }
+
+    function copyCheatSheet() {
+      const lines = getActiveLines();
+      const text = lines.length ? lines.join('\n') : 'No active SMS commands';
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+      const label = document.getElementById('copy-label');
+      label.textContent = 'Copied!';
+      setTimeout(() => { label.textContent = 'Copy All'; }, 1400);
+    }
+
+    setTheme('dark');
+    applyPreset('all_on');
   </script>
 </body>
 </html>

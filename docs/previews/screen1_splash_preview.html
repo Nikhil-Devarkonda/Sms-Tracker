@@ -3,28 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Screen 1 Preview — Splash Screen</title>
+  <title>Screen 1 Preview — Splash Screen (Guardian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    .phone-light { --app-bg: #F7F9FC; --app-surface: #FFFFFF; --app-text: #0F172A; --app-text-muted: #64748B; --app-primary: #039BE5; }
-    .phone-dark { --app-bg: #121212; --app-surface: #1E1E1E; --app-text: #F8FAFC; --app-text-muted: #94A3B8; --app-primary: #38BDF8; }
+    .phone-dark { --app-bg: #0F172A; --app-surface: #1E293B; --app-text: #F8FAFC; --app-text-muted: #94A3B8; --app-primary: #14B8A6; }
+    .phone-light { --app-bg: #F1F5F9; --app-surface: #FFFFFF; --app-text: #0F172A; --app-text-muted: #475569; --app-primary: #0D9488; }
+    @keyframes pulseHalo {
+      0%, 100% { transform: scale(1); opacity: 0.35; }
+      50% { transform: scale(1.22); opacity: 0.1; }
+    }
+    .halo { animation: pulseHalo 2.4s ease-in-out infinite; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
   <div class="max-w-4xl mx-auto space-y-5">
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-base font-semibold">Screen 1 Preview: SplashScreen</h1>
-        <p class="text-xs text-slate-400">Sms-Tracker · Jetpack Compose Material 3 · Auto-navigates to Home after 1200ms</p>
+        <h1 class="text-base font-semibold">Screen 1 Preview: SplashScreen · Guardian Aesthetic</h1>
+        <p class="text-xs text-slate-400">Sms-Tracker · Security-First Splash · Auto-navigates to Home after 1200ms</p>
       </div>
       <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950 text-xs">
-        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
         <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
       </div>
     </div>
 
     <div class="flex justify-center">
-      <div id="phone" class="phone-light w-full max-w-[380px] h-[740px] rounded-[34px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200" style="background: var(--app-bg); color: var(--app-text);">
+      <div id="phone" class="phone-dark w-full max-w-[390px] h-[740px] rounded-[36px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200 shadow-2xl" style="background: var(--app-bg); color: var(--app-text);">
         <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono">
           <span>09:41</span>
           <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-muted);">
@@ -33,14 +38,23 @@
           </div>
         </div>
 
-        <div class="flex-1 flex flex-col items-center justify-center gap-4 px-6">
-          <svg class="w-16 h-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--app-primary);">
-            <rect x="7" y="2" width="10" height="20" rx="2" />
-            <path d="M12 18h.01" />
-            <path d="M10 10a2 2 0 1 1 4 0v2h-4v-2z" />
-          </svg>
-          <div class="text-2xl font-bold tracking-tight">Sms Tracker</div>
-          <div class="text-xs" style="color: var(--app-text-muted);">Offline Phone Finder via SMS</div>
+        <div class="flex-1 flex flex-col items-center justify-center gap-5 px-6">
+          <div class="relative w-28 h-28 flex items-center justify-center">
+            <div class="halo absolute inset-0 rounded-full" style="background: var(--app-primary);"></div>
+            <div class="relative w-20 h-20 rounded-2xl flex items-center justify-center border" style="background: var(--app-surface); border-color: rgba(20,184,166,0.4); color: var(--app-primary);">
+              <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+          </div>
+          <div class="text-center space-y-1.5">
+            <div class="text-2xl font-bold tracking-tight">Sms Tracker</div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase" style="background: rgba(20,184,166,0.14); color: var(--app-primary);">
+              <span class="w-1.5 h-1.5 rounded-full" style="background: var(--app-primary);"></span>
+              Guardian • Offline SMS Recovery
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -49,14 +63,14 @@
     function setTheme(mode) {
       const phone = document.getElementById('phone');
       phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
-      document.getElementById('btn-light').className = mode === 'light'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
-        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
       document.getElementById('btn-dark').className = mode === 'dark'
-        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+      document.getElementById('btn-light').className = mode === 'light'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-teal-600 text-white'
         : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
     }
-    setTheme('light');
+    setTheme('dark');
   </script>
 </body>
 </html>
