@@ -3,12 +3,13 @@
 **Spec:** [spec.md](./spec.md) | **Plan:** [plan.md](./plan.md)
 
 ## Implementation Checklist
-- [x] **T-1:** Define `FIND_PHONE.WALLPAPER` schema and `getWallpaperFile()` in `Storage.java`
-- [x] **T-2:** Implement `SetWallpaperActivity.java` and `WallpaperPreviewActivity.java`
-- [x] **T-3:** Implement `switch_wallpaper` guards in `HomeFragment.java`
-- [x] **T-4:** Implement `WallpaperManager.setBitmap` trigger in `SmsBroadcastReceiver.java`
+- [x] **T-1:** Define `wallpaperEnabled` and `wallpaperMessage` in `AppSettings.kt` and `DataStoreSettingsRepository.kt`
+- [x] **T-2:** Implement `WallpaperGenerator.kt` (`Canvas` + `StaticLayout` -> `lock_wallpaper.jpg`)
+- [x] **T-3:** Implement `WallpaperViewModel.kt`, `SetWallpaperScreen.kt`, and `WallpaperPreviewScreen.kt`
+- [x] **T-4:** Implement `HomeScreen.kt` wallpaper permission and file-existence guards
+- [x] **T-5:** Implement `SmsBroadcastReceiver.kt` `WallpaperManager.FLAG_LOCK` trigger
 
 ## Verification
-- [x] Implemented in existing codebase
-- [ ] Automated unit tests added for `FindMyPhoneModel` wallpaper message persistence
-- [ ] Verified with `.\gradlew.bat testDebugUnitTest` & `.\gradlew.bat assembleDebug`
+- [x] `WallpaperViewModelTest` & `SmsCommandProcessorTest` pass
+- [x] `HomeScreenTest` compiles (`compileDebugAndroidTestKotlin`)
+- [x] Verified with `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat assembleDebug`, and `.\gradlew.bat lintDebug`

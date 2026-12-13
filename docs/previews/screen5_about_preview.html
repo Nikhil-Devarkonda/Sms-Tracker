@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 5 Preview — About Screen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .phone-light { --app-bg: #F7F9FC; --app-surface: #FFFFFF; --app-border: #E2E8F0; --app-text: #0F172A; --app-text-sec: #475569; }
+    .phone-dark { --app-bg: #121212; --app-surface: #1E1E1E; --app-border: #334155; --app-text: #F8FAFC; --app-text-sec: #94A3B8; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
+  <div class="max-w-4xl mx-auto space-y-5">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base font-semibold">Screen 5 Preview: AboutScreen</h1>
+        <p class="text-xs text-slate-400">Sms-Tracker · App overview, features, and SMS usage instructions</p>
+      </div>
+      <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950 text-xs">
+        <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
+        <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+      </div>
+    </div>
+
+    <div class="flex justify-center">
+      <div id="phone" class="phone-light w-full max-w-[380px] h-[740px] rounded-[34px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200" style="background: var(--app-bg); color: var(--app-text);">
+        <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono">
+          <span>09:41</span>
+          <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-sec);"><span>5G</span><span>100%</span></div>
+        </div>
+
+        <div class="px-4 py-3 flex items-center gap-3 border-b" style="border-color: var(--app-border); background: var(--app-surface);">
+          <span class="text-lg">←</span>
+          <span class="text-base font-semibold">About</span>
+        </div>
+
+        <div class="p-5 space-y-4 overflow-y-auto">
+          <h2 class="text-xl font-bold">Sms Tracker</h2>
+          <p class="text-sm leading-relaxed" style="color: var(--app-text-sec);">
+            Sms Tracker is mobile finding app which help you to find even if its offline by sending sms to the lost mobile. App can reply back to sender via sms.
+          </p>
+          <div class="space-y-1">
+            <h3 class="text-sm font-semibold">Features</h3>
+            <ul class="text-xs space-y-1 list-disc pl-4" style="color: var(--app-text-sec);">
+              <li>Switch between silent, vibrate, ringing mode.</li>
+              <li>Send location to sender (Works only when location is ON)</li>
+              <li>Change Lock Screen wallpaper with helping message</li>
+            </ul>
+          </div>
+          <div class="space-y-1">
+            <h3 class="text-sm font-semibold">How it works</h3>
+            <p class="text-xs leading-relaxed" style="color: var(--app-text-sec);">
+              Users have to set the command for each function and enable the switch by granting necessary permission. In case of phone lost, user can send SMS with the same command to the lost phone to activate that function.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function setTheme(mode) {
+      const phone = document.getElementById('phone');
+      phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
+      document.getElementById('btn-light').className = mode === 'light'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+      document.getElementById('btn-dark').className = mode === 'dark'
+        ? 'px-3 py-1.5 rounded-md font-medium bg-sky-600 text-white'
+        : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
+    }
+    setTheme('light');
+  </script>
+</body>
+</html>

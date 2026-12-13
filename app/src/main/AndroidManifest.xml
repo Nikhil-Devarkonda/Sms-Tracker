@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="com.nikhidev.smstacker">
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -10,9 +13,6 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <application
@@ -25,37 +25,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SmsTacker"
         tools:targetApi="31">
-        <activity
-            android:name=".WallpaperPreviewActivity"
-            android:configChanges="orientation|keyboardHidden|screenSize"
-            android:exported="false"
-            android:label="@string/title_activity_wallpaper_preview"
-            android:theme="@style/Theme.SmsTacker.Fullscreen" />
-        <activity
-            android:name=".PreviewWallpaperActivity"
-            android:configChanges="orientation|keyboardHidden|screenSize"
-            android:exported="false"
-            android:label="@string/title_activity_preview_wallpaper"
-            android:theme="@style/Theme.SmsTacker.Fullscreen" />
-        <activity
-            android:name=".SetWallpaperActivity"
-            android:exported="false" />
-        <activity
-            android:name=".AboutActivity"
-            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
-            android:exported="false" />
-        <activity
-            android:name=".SplashScreen"
             android:exported="true"
             android:theme="@style/Theme.SmsTacker.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity> <!-- Broadcast receiver -->
+        </activity>
+
         <receiver
             android:name=".broadcast.SmsBroadcastReceiver"
             android:exported="true"

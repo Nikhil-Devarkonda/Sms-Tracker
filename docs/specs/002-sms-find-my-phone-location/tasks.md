@@ -3,12 +3,13 @@
 **Spec:** [spec.md](./spec.md) | **Plan:** [plan.md](./plan.md)
 
 ## Implementation Checklist
-- [x] **T-1:** Define `FIND_PHONE.LOCATION` schema in `Storage.java`
-- [x] **T-2:** Implement `FindMyPhoneModel.java` location & command methods
-- [x] **T-3:** Implement `getLocationPermission()` and switch/input bindings in `HomeFragment.java`
-- [x] **T-4:** Implement `checkForLocation` and `sendSMS` in `SmsBroadcastReceiver.java`
+- [x] **T-1:** Define `FindPhoneSettings` location fields in `AppSettings.kt` and `DataStoreSettingsRepository.kt`
+- [x] **T-2:** Implement `SendLocation` matching in `SmsCommandProcessor.kt`
+- [x] **T-3:** Implement `HomeViewModel.kt` location toggle and `%` command fallback
+- [x] **T-4:** Implement Compose `HomeScreen.kt` location permission launchers
+- [x] **T-5:** Implement `SmsBroadcastReceiver.kt` `LocationManager` lookup and SMS reply
 
 ## Verification
-- [x] Implemented in existing codebase
-- [ ] Automated unit tests added for `FindMyPhoneModel`
-- [ ] Verified with `.\gradlew.bat testDebugUnitTest` & `.\gradlew.bat assembleDebug`
+- [x] `SmsCommandProcessorTest` & `HomeViewModelTest` pass
+- [x] `HomeScreenTest` compiles (`compileDebugAndroidTestKotlin`)
+- [x] Verified with `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat assembleDebug`, and `.\gradlew.bat lintDebug`
