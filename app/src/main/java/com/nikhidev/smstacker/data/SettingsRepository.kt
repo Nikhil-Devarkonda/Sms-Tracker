@@ -12,5 +12,14 @@ interface SettingsRepository {
     suspend fun setLocationEnabled(enabled: Boolean)
     suspend fun setWallpaperEnabled(enabled: Boolean)
     suspend fun setWallpaperMessage(message: String)
+    suspend fun setSimRemovalEnabled(enabled: Boolean)
+    suspend fun setSimTriggerCondition(condition: SimTriggerCondition)
+    suspend fun setSimAlarm(uri: String?, name: String)
+    suspend fun setSimFlashlightEnabled(enabled: Boolean)
+    suspend fun setSimSwapSmsEnabled(enabled: Boolean)
+    suspend fun setTrustedContactNumber(number: String)
+    suspend fun setTrustedSimSubscriptionIds(ids: Set<Int>)
+    suspend fun setLastTamperLog(log: String)
+    suspend fun setSimBaselineStates(states: Map<Int, Int>)
     fun getWallpaperFile(): File
 }

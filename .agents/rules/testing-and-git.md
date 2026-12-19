@@ -13,6 +13,7 @@ Every feature and bug fix must include automated tests matching its layer before
    - Run `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat assembleDebug`, and `.\gradlew.bat lintDebug` (using JDK 19 at `N:\Java\jdk-19.0.2` and `ANDROID_HOME = N:\AndroidSDK`) after every final edit.
 
 ## 2. Git Workflow
+- **Approval Before Commit:** Do NOT run `git commit` unless the user explicitly instructs you to commit.
 - **Branching:** Use descriptive branches per spec (`feat/kotlin-compose-migration`, `feat/004-...`).
 - **Conventional Commits:** Prefix commits with `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`.
 - **Clean Repo:** Never commit `local.properties`, `.gradle/`, `build/`, APK binaries, or keystore/secrets.

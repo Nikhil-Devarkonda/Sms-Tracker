@@ -2,9 +2,12 @@ package com.nikhidev.smstacker.ui.home
 
 import app.cash.turbine.test
 import com.nikhidev.smstacker.data.FakeSettingsRepository
+import com.nikhidev.smstacker.data.SimGuardSettings
+import com.nikhidev.smstacker.data.SimTriggerCondition
 import com.nikhidev.smstacker.data.SoundMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -107,6 +110,57 @@ class HomeViewModelTest {
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.settings.findPhone.wallpaperEnabled)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `sim guard settings and alarm active state update correctly`() = runTest {
+        val repo = FakeSettingsRepository(tempWallpaperFile)
+        val alarmFlow = MutableStateFlow(false)
+        val viewModel = HomeViewModel(repo, alarmFlow)
+
+        viewModel.uiState.test {
+            awaitItem()
+            viewModel.setSimRemovalEnabled(
+                enabled = true,
+                baselineStates = mapOf(0 to 5),
+                trustedSubscriptionIds = setOf(1)
+            )
+            viewModel.setSimTriggerCondition(SimTriggerCondition.BOTH)
+            viewModel.setSimAlarm("content://media/external/audio/1", "Siren.mp3")
+            viewModel.setSimFlashlightEnabled(false)
+            viewModel.setSimSwapSmsEnabled(true, setOf(1))
+            viewModel.setTrustedContactNumber("+15551234567")
+            alarmFlow.value = true
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.isSimAlarmActive)
+            assertTrue(state.settings.simGuard.simRemovalEnabled)
+            assertEquals(SimTriggerCondition.BOTH, state.settings.simGuard.simTriggerCondition)
+            assertEquals("content://media/external/audio/1", state.settings.simGuard.simAlarmUri)
+            assertEquals("Siren.mp3", state.settings.simGuard.simAlarmName)
+            assertFalse(state.settings.simGuard.simFlashlightEnabled)
+            assertTrue(state.settings.simGuard.simSwapSmsEnabled)
+            assertEquals("+15551234567", state.settings.simGuard.trustedContactNumber)
+            assertEquals(setOf(1), state.settings.simGuard.trustedSimSubscriptionIds)
+            assertEquals(mapOf(0 to 5), state.settings.simGuard.simBaselineStates)
+
+            viewModel.setSimAlarm(null, SimGuardSettings.DEFAULT_ALARM_NAME)
+            advanceUntilIdle()
+            assertEquals(SimGuardSettings.DEFAULT_ALARM_NAME, viewModel.uiState.value.settings.simGuard.simAlarmName)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `stopSimAlarm emits unlock message when stopAction returns false`() = runTest {
+        val repo = FakeSettingsRepository(tempWallpaperFile)
+        val viewModel = HomeViewModel(repo, MutableStateFlow(true))
+
+        viewModel.events.test {
+            viewModel.stopSimAlarm { false }
+            assertEquals(HomeEvent.ShowMessage("Unlock phone to stop alarm"), awaitItem())
         }
     }
 }

@@ -34,7 +34,31 @@ data class FindPhoneSettings(
     }
 }
 
+enum class SimTriggerCondition {
+    LOCKED_ONLY,
+    UNLOCKED_ONLY,
+    BOTH
+}
+
+data class SimGuardSettings(
+    val simRemovalEnabled: Boolean = false,
+    val simTriggerCondition: SimTriggerCondition = SimTriggerCondition.LOCKED_ONLY,
+    val simAlarmUri: String? = null,
+    val simAlarmName: String = DEFAULT_ALARM_NAME,
+    val simFlashlightEnabled: Boolean = true,
+    val simSwapSmsEnabled: Boolean = false,
+    val trustedContactNumber: String = "",
+    val trustedSimSubscriptionIds: Set<Int> = emptySet(),
+    val lastTamperLog: String = "",
+    val simBaselineStates: Map<Int, Int> = emptyMap()
+) {
+    companion object {
+        const val DEFAULT_ALARM_NAME = "System Default"
+    }
+}
+
 data class AppSettings(
     val soundVibrate: SoundVibrateSettings = SoundVibrateSettings(),
-    val findPhone: FindPhoneSettings = FindPhoneSettings()
+    val findPhone: FindPhoneSettings = FindPhoneSettings(),
+    val simGuard: SimGuardSettings = SimGuardSettings()
 )

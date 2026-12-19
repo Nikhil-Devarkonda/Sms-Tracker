@@ -1,15 +1,20 @@
 package com.nikhidev.smstacker.ui.home
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,25 +39,35 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SimCardAlert
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +75,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -80,7 +99,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nikhidev.smstacker.R
+import com.nikhidev.smstacker.broadcast.SimAlarmController
+import com.nikhidev.smstacker.broadcast.SimStateReceiver
 import com.nikhidev.smstacker.data.AppSettings
+import com.nikhidev.smstacker.data.SimGuardSettings
+import com.nikhidev.smstacker.data.SimTriggerCondition
 import com.nikhidev.smstacker.data.SoundMode
 import com.nikhidev.smstacker.ui.theme.GuardianAmber
 import com.nikhidev.smstacker.ui.theme.GuardianEmerald
@@ -121,6 +144,42 @@ fun HomeScreen(
     val wallpaperPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { /* User toggles wallpaper switch again once granted */ }
+
+    val simPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* User toggles SIM Guard switch again once granted */ }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (uri != null) {
+                val title = runCatching {
+                    RingtoneManager.getRingtone(context, uri)?.getTitle(context)
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "System Alarm"
+                viewModel.setSimAlarm(uri.toString(), title)
+            } else {
+                viewModel.setSimAlarm(null, SimGuardSettings.DEFAULT_ALARM_NAME)
+            }
+        }
+    }
+
+    val audioDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val displayName = resolveDisplayName(context, uri) ?: "Custom Audio"
+            viewModel.setSimAlarm(uri.toString(), displayName)
+        }
+    }
 
     fun ensureSmsPermissions(): Boolean {
         val granted = ContextCompat.checkSelfPermission(
@@ -209,6 +268,37 @@ fun HomeScreen(
         return true
     }
 
+    fun ensureSimGuardPermissions(): Boolean {
+        val phoneGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+        val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        if (!phoneGranted || !notifGranted) {
+            val missing = buildList {
+                if (!phoneGranted) add(Manifest.permission.READ_PHONE_STATE)
+                if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            Toast.makeText(
+                context,
+                "Phone state & notification permissions are required for SIM Guard",
+                Toast.LENGTH_SHORT
+            ).show()
+            simPermissionLauncher.launch(missing.toTypedArray())
+            return false
+        }
+        return ensureDndPermission()
+    }
+
     HomeScreenContent(
         uiState = uiState,
         onSoundToggle = { mode, enabled ->
@@ -238,9 +328,67 @@ fun HomeScreen(
             }
         },
         onFindPhoneCommandChange = viewModel::updateFindPhoneCommand,
+        onSimRemovalToggle = { enabled ->
+            if (!enabled) {
+                viewModel.setSimRemovalEnabled(false)
+            } else if (ensureSimGuardPermissions()) {
+                val baseline = SimStateReceiver.readSlotStates(context)
+                val trustedIds = SimStateReceiver.readActiveSubscriptionIds(context)
+                viewModel.setSimRemovalEnabled(
+                    enabled = true,
+                    baselineStates = baseline,
+                    trustedSubscriptionIds = trustedIds
+                )
+            }
+        },
+        onSimTriggerConditionChange = viewModel::setSimTriggerCondition,
+        onPickSystemAlarm = {
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                uiState.settings.simGuard.simAlarmUri?.let { raw ->
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(raw))
+                }
+            }
+            ringtonePickerLauncher.launch(intent)
+        },
+        onPickCustomAudio = {
+            audioDocumentLauncher.launch(arrayOf("audio/*"))
+        },
+        onResetAlarmDefault = {
+            viewModel.setSimAlarm(null, SimGuardSettings.DEFAULT_ALARM_NAME)
+        },
+        onSimFlashlightToggle = viewModel::setSimFlashlightEnabled,
+        onSimSwapSmsToggle = { enabled ->
+            if (!enabled) {
+                viewModel.setSimSwapSmsEnabled(false)
+            } else if (ensureSmsPermissions() && ensureLocationPermissions() && ensureSimGuardPermissions()) {
+                val trustedIds = SimStateReceiver.readActiveSubscriptionIds(context)
+                viewModel.setSimSwapSmsEnabled(true, trustedIds)
+            }
+        },
+        onTrustedContactChange = viewModel::setTrustedContactNumber,
+        onStopSimAlarm = {
+            viewModel.stopSimAlarm { SimAlarmController.stopAlarm(context) }
+        },
         onNavigateToSetWallpaper = onNavigateToSetWallpaper,
         onNavigateToAbout = onNavigateToAbout
     )
+}
+
+private fun resolveDisplayName(context: Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else {
+                    null
+                }
+            }
+    }.getOrNull()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -252,13 +400,24 @@ fun HomeScreenContent(
     onLocationToggle: (Boolean) -> Unit,
     onWallpaperToggle: (Boolean) -> Unit,
     onFindPhoneCommandChange: (String) -> Unit,
+    onSimRemovalToggle: (Boolean) -> Unit = {},
+    onSimTriggerConditionChange: (SimTriggerCondition) -> Unit = {},
+    onPickSystemAlarm: () -> Unit = {},
+    onPickCustomAudio: () -> Unit = {},
+    onResetAlarmDefault: () -> Unit = {},
+    onSimFlashlightToggle: (Boolean) -> Unit = {},
+    onSimSwapSmsToggle: (Boolean) -> Unit = {},
+    onTrustedContactChange: (String) -> Unit = {},
+    onStopSimAlarm: () -> Unit = {},
     onNavigateToSetWallpaper: () -> Unit,
     onNavigateToAbout: () -> Unit
 ) {
     val sound = uiState.settings.soundVibrate
     val findPhone = uiState.settings.findPhone
+    val simGuard = uiState.settings.simGuard
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     val activeCommands = buildList {
         if (sound.silentEnabled) add("Silent: ${sound.silentCommand}")
@@ -343,133 +502,216 @@ fun HomeScreenContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (uiState.isSimAlarmActive) {
+                SimAlarmActiveBanner(onStopClick = onStopSimAlarm)
+            }
+
             GuardianStatusHeader(
                 activeCount = activeCommands.size,
                 onCopyClick = ::copyCommands
             )
 
-            // Audio Alerts / Sound & Vibration Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CategoryHeader(
-                        title = "Sound & Vibration",
-                        badgeText = "AUDIO ALERTS",
-                        accentColor = GuardianAmber
-                    )
-
-                    CommandToggleRow(
-                        icon = Icons.Default.NotificationsOff,
-                        iconTint = GuardianAmber,
-                        label = "Silent Mode",
-                        command = sound.silentCommand,
-                        enabled = sound.silentEnabled,
-                        switchTag = "switch_silent",
-                        inputTag = "input_silent",
-                        onToggle = { onSoundToggle(SoundMode.SILENT, it) },
-                        onCommandChange = { onSoundCommandChange(SoundMode.SILENT, it) }
-                    )
-
-                    CommandToggleRow(
-                        icon = Icons.AutoMirrored.Filled.VolumeUp,
-                        iconTint = GuardianSky,
-                        label = "Max Ring Volume",
-                        command = sound.volumeCommand,
-                        enabled = sound.volumeEnabled,
-                        switchTag = "switch_volume",
-                        inputTag = "input_volume",
-                        onToggle = { onSoundToggle(SoundMode.VOLUME, it) },
-                        onCommandChange = { onSoundCommandChange(SoundMode.VOLUME, it) }
-                    )
-
-                    CommandToggleRow(
-                        icon = Icons.Default.Vibration,
-                        iconTint = GuardianAmber,
-                        label = "Vibrate Mode",
-                        command = sound.vibrateCommand,
-                        enabled = sound.vibrateEnabled,
-                        switchTag = "switch_vibrate",
-                        inputTag = "input_vibrate",
-                        onToggle = { onSoundToggle(SoundMode.VIBRATE, it) },
-                        onCommandChange = { onSoundCommandChange(SoundMode.VIBRATE, it) }
-                    )
-                }
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Audio Alerts") },
+                    modifier = Modifier.testTag("tab_audio_alerts")
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Recovery") },
+                    modifier = Modifier.testTag("tab_recovery")
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("SIM Guard") },
+                    modifier = Modifier.testTag("tab_sim_guard")
+                )
             }
 
-            // Device Recovery / Find My Phone Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CategoryHeader(
-                        title = "Find My Phone",
-                        badgeText = "DEVICE RECOVERY",
-                        accentColor = GuardianEmerald
-                    )
-
-                    OutlinedTextField(
-                        value = findPhone.command,
-                        onValueChange = onFindPhoneCommandChange,
-                        label = { Text("Trigger SMS Command") },
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_find_phone")
-                    )
-
-                    SimpleToggleRow(
-                        icon = Icons.Default.MyLocation,
-                        iconTint = GuardianEmerald,
-                        label = "Send Location via SMS",
-                        checked = findPhone.locationEnabled,
-                        switchTag = "switch_location",
-                        onCheckedChange = onLocationToggle
-                    )
-
-                    SimpleToggleRow(
-                        icon = Icons.Default.Wallpaper,
-                        iconTint = GuardianTeal,
-                        label = "Change Lock Screen Wallpaper",
-                        checked = findPhone.wallpaperEnabled,
-                        switchTag = "switch_wallpaper",
-                        onCheckedChange = onWallpaperToggle
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Button(
-                        onClick = onNavigateToSetWallpaper,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("btn_set_wallpaper")
+            when (selectedTab) {
+                0 -> {
+                    // Audio Alerts / Sound & Vibration Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Text(
-                            text = "Configure Wallpaper Message",
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CategoryHeader(
+                                title = "Sound & Vibration",
+                                badgeText = "AUDIO ALERTS",
+                                accentColor = GuardianAmber
+                            )
+
+                            CommandToggleRow(
+                                icon = Icons.Default.NotificationsOff,
+                                iconTint = GuardianAmber,
+                                label = "Silent Mode",
+                                command = sound.silentCommand,
+                                enabled = sound.silentEnabled,
+                                switchTag = "switch_silent",
+                                inputTag = "input_silent",
+                                onToggle = { onSoundToggle(SoundMode.SILENT, it) },
+                                onCommandChange = { onSoundCommandChange(SoundMode.SILENT, it) }
+                            )
+
+                            CommandToggleRow(
+                                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                                iconTint = GuardianSky,
+                                label = "Max Ring Volume",
+                                command = sound.volumeCommand,
+                                enabled = sound.volumeEnabled,
+                                switchTag = "switch_volume",
+                                inputTag = "input_volume",
+                                onToggle = { onSoundToggle(SoundMode.VOLUME, it) },
+                                onCommandChange = { onSoundCommandChange(SoundMode.VOLUME, it) }
+                            )
+
+                            CommandToggleRow(
+                                icon = Icons.Default.Vibration,
+                                iconTint = GuardianAmber,
+                                label = "Vibrate Mode",
+                                command = sound.vibrateCommand,
+                                enabled = sound.vibrateEnabled,
+                                switchTag = "switch_vibrate",
+                                inputTag = "input_vibrate",
+                                onToggle = { onSoundToggle(SoundMode.VIBRATE, it) },
+                                onCommandChange = { onSoundCommandChange(SoundMode.VIBRATE, it) }
+                            )
+                        }
                     }
+
+                    CommandCheatSheetCard(
+                        activeCommands = activeCommands,
+                        onCopyClick = ::copyCommands
+                    )
+
+                    HowItWorksCard(
+                        tag = "how_it_works_audio",
+                        bullets = listOf(
+                            "Send your configured secret SMS code from any phone to switch ringer mode remotely.",
+                            "Silent Mode requires Do Not Disturb access so the app can mute your phone.",
+                            "Max Ring Volume forces the ringtone to full volume—even if your phone was on silent or vibrate.",
+                            "Messages longer than 20 characters are ignored so normal conversations never trigger commands."
+                        )
+                    )
+                }
+
+                1 -> {
+                    // Device Recovery / Find My Phone Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CategoryHeader(
+                                title = "Find My Phone",
+                                badgeText = "DEVICE RECOVERY",
+                                accentColor = GuardianEmerald
+                            )
+
+                            OutlinedTextField(
+                                value = findPhone.command,
+                                onValueChange = onFindPhoneCommandChange,
+                                label = { Text("Trigger SMS Command") },
+                                singleLine = true,
+                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("input_find_phone")
+                            )
+
+                            SimpleToggleRow(
+                                icon = Icons.Default.MyLocation,
+                                iconTint = GuardianEmerald,
+                                label = "Send Location via SMS",
+                                checked = findPhone.locationEnabled,
+                                switchTag = "switch_location",
+                                onCheckedChange = onLocationToggle
+                            )
+
+                            SimpleToggleRow(
+                                icon = Icons.Default.Wallpaper,
+                                iconTint = GuardianTeal,
+                                label = "Change Lock Screen Wallpaper",
+                                checked = findPhone.wallpaperEnabled,
+                                switchTag = "switch_wallpaper",
+                                onCheckedChange = onWallpaperToggle
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Button(
+                                onClick = onNavigateToSetWallpaper,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("btn_set_wallpaper")
+                            ) {
+                                Text(
+                                    text = "Configure Wallpaper Message",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    CommandCheatSheetCard(
+                        activeCommands = activeCommands,
+                        onCopyClick = ::copyCommands
+                    )
+
+                    HowItWorksCard(
+                        tag = "how_it_works_recovery",
+                        bullets = listOf(
+                            "Send your Find My Phone SMS command to trigger enabled recovery actions.",
+                            "Send Location via SMS replies to the sender with a Google Maps link of your phone's GPS/network coordinates.",
+                            "Change Lock Screen Wallpaper applies your custom lost-phone message to the lock screen so a finder knows who to call."
+                        )
+                    )
+                }
+
+                else -> {
+                    SimGuardCard(
+                        simGuard = simGuard,
+                        onSimRemovalToggle = onSimRemovalToggle,
+                        onSimTriggerConditionChange = onSimTriggerConditionChange,
+                        onPickSystemAlarm = onPickSystemAlarm,
+                        onPickCustomAudio = onPickCustomAudio,
+                        onResetAlarmDefault = onResetAlarmDefault,
+                        onSimFlashlightToggle = onSimFlashlightToggle,
+                        onSimSwapSmsToggle = onSimSwapSmsToggle,
+                        onTrustedContactChange = onTrustedContactChange
+                    )
+
+                    HowItWorksCard(
+                        tag = "how_it_works_sim",
+                        bullets = listOf(
+                            "Checks whether the physical SIM card is seated in the tray, separate from mobile signal.",
+                            "Losing network (e.g., in an elevator) or turning on Airplane Mode will NOT trigger the alarm.",
+                            "Waits 3 seconds to ignore quick tray bumps before acting.",
+                            "When triggered, it applies your saved lock screen wallpaper (if set), plays a loud alarm, flashes the rear flashlight (if enabled), saves the last location, and shows a persistent notification with a Stop button.",
+                            "To stop the alarm, you must unlock your phone first, then tap Stop on the notification or Stop Alarm at the top of the Home screen. Once stopped, it won't ring again until you put a SIM card back in and remove it again later.",
+                            "SIM-Swap Alert (optional): If someone puts a different SIM card into your phone, it can automatically text your trusted contact with the phone's location.",
+                            "Security Tip: In your phone's Settings -> Security / Lock screen, enable 'Require unlock for Airplane mode / Quick Settings / Power off' (if your phone supports it) so a thief can't toggle them from the lock screen.",
+                            "Note: Turning a SIM off in phone Settings or popping the tray out slightly may still count as removal on some devices."
+                        )
+                    )
                 }
             }
-
-            CommandCheatSheetCard(
-                activeCommands = activeCommands,
-                onCopyClick = ::copyCommands
-            )
         }
     }
 }
@@ -813,6 +1055,257 @@ private fun CommandCheatSheetCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimAlarmActiveBanner(onStopClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("banner_sim_alarm_active"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Text(
+                    text = "SIM Removal Alarm Active",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            Button(
+                onClick = onStopClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                modifier = Modifier.testTag("btn_stop_sim_alarm")
+            ) {
+                Text("Stop Alarm")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimGuardCard(
+    simGuard: SimGuardSettings,
+    onSimRemovalToggle: (Boolean) -> Unit,
+    onSimTriggerConditionChange: (SimTriggerCondition) -> Unit,
+    onPickSystemAlarm: () -> Unit,
+    onPickCustomAudio: () -> Unit,
+    onResetAlarmDefault: () -> Unit,
+    onSimFlashlightToggle: (Boolean) -> Unit,
+    onSimSwapSmsToggle: (Boolean) -> Unit,
+    onTrustedContactChange: (String) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CategoryHeader(
+                title = "SIM Removal Detection",
+                badgeText = "SIM GUARD",
+                accentColor = GuardianSky
+            )
+
+            SimpleToggleRow(
+                icon = Icons.Default.SimCardAlert,
+                iconTint = GuardianSky,
+                label = "SIM Removal Alarm",
+                checked = simGuard.simRemovalEnabled,
+                switchTag = "switch_sim_removal",
+                onCheckedChange = onSimRemovalToggle
+            )
+
+            Text(
+                text = "Trigger when",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val options = listOf(
+                    SimTriggerCondition.LOCKED_ONLY to "Locked only",
+                    SimTriggerCondition.UNLOCKED_ONLY to "Unlocked only",
+                    SimTriggerCondition.BOTH to "Both"
+                )
+                options.forEach { (condition, label) ->
+                    FilterChip(
+                        selected = simGuard.simTriggerCondition == condition,
+                        onClick = { onSimTriggerConditionChange(condition) },
+                        label = { Text(label, maxLines = 1) },
+                        modifier = Modifier.testTag("chip_trigger_${condition.name.lowercase()}")
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Alarm sound: ${simGuard.simAlarmName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("text_alarm_sound_name")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onPickSystemAlarm,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_pick_system_alarm")
+                        ) {
+                            Text("System Alarms", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onPickCustomAudio,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_pick_custom_audio")
+                        ) {
+                            Text("Device / Gallery", maxLines = 1)
+                        }
+                    }
+                    TextButton(
+                        onClick = onResetAlarmDefault,
+                        modifier = Modifier.testTag("btn_reset_alarm_default")
+                    ) {
+                        Text("Reset to System Default")
+                    }
+                }
+            }
+
+            SimpleToggleRow(
+                icon = Icons.Default.FlashlightOn,
+                iconTint = GuardianAmber,
+                label = "Flashlight Strobe",
+                checked = simGuard.simFlashlightEnabled,
+                switchTag = "switch_sim_flashlight",
+                onCheckedChange = onSimFlashlightToggle
+            )
+
+            SimpleToggleRow(
+                icon = Icons.Default.Sms,
+                iconTint = GuardianEmerald,
+                label = "SIM-Swap Trusted Contact SMS",
+                checked = simGuard.simSwapSmsEnabled,
+                switchTag = "switch_sim_swap_sms",
+                onCheckedChange = onSimSwapSmsToggle
+            )
+
+            OutlinedTextField(
+                value = simGuard.trustedContactNumber,
+                onValueChange = onTrustedContactChange,
+                label = { Text("Trusted Contact Number") },
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_trusted_contact")
+            )
+
+            if (simGuard.lastTamperLog.isNotBlank()) {
+                Text(
+                    text = "Last Tamper Log: ${simGuard.lastTamperLog}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HowItWorksCard(
+    tag: String,
+    bullets: List<String>
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "How it works",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("${tag}_toggle")
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (expanded) "Collapse" else "Expand"
+                    )
+                }
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    bullets.forEach { bullet ->
+                        Text(
+                            text = "• $bullet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

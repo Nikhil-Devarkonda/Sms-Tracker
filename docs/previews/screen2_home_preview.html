@@ -74,7 +74,7 @@
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-base font-semibold">Screen 2 Preview: HomeScreen · Guardian Aesthetic</h1>
-        <p class="text-xs text-slate-400">Sms-Tracker · Security-First UI · Interactive toggles, live status pulse &amp; cheat-sheet</p>
+        <p class="text-xs text-slate-400">Sms-Tracker · Security-First UI · Interactive toggles &amp; live status pulse</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950">
@@ -86,6 +86,9 @@
           <option value="default">Preset: Paused (All Off)</option>
           <option value="custom">Preset: Custom Commands</option>
         </select>
+        <button id="btn-sim-alarm" onclick="toggleAlarmBanner()" class="px-3 py-1.5 rounded-lg border border-rose-500/50 bg-rose-950/60 text-rose-200 font-medium hover:bg-rose-900/60 transition">
+          Simulate Ringing Alarm
+        </button>
       </div>
     </div>
 
@@ -117,6 +120,22 @@
         </div>
 
         <div class="p-4 space-y-4">
+          <!-- Active SIM Alarm Stop Banner (shown at top when ringing) -->
+          <div id="alarm-active-banner" class="hidden rounded-2xl p-3.5 border flex items-center justify-between gap-3" style="background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.55);">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: #E11D48; color: #FFFFFF;">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-rose-300">SIM Removal Alarm Active</div>
+                <div class="text-[11px] truncate" style="color: var(--app-text-sec);">Tap Stop to silence alarm</div>
+              </div>
+            </div>
+            <button type="button" onclick="toggleAlarmBanner(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0" style="background: #E11D48; color: #FFFFFF;">
+              Stop Alarm
+            </button>
+          </div>
+
           <!-- Status Pulse Header -->
           <div id="status-card" class="rounded-2xl p-4 border relative overflow-hidden" style="background: linear-gradient(135deg, rgba(20,184,166,0.16), rgba(56,189,248,0.08)); border-color: rgba(20,184,166,0.35);">
             <div class="flex items-center justify-between gap-3">
@@ -135,14 +154,18 @@
                   <div id="status-sub" class="text-[11px] mt-0.5" style="color: var(--app-text-sec);">5 of 5 triggers active</div>
                 </div>
               </div>
-              <button onclick="copyCheatSheet()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition hover:opacity-85 shrink-0" style="border-color: rgba(20,184,166,0.4); color: var(--app-primary); background: var(--app-surface);">
-                Copy
-              </button>
             </div>
           </div>
 
+          <!-- Section Tabs -->
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl border" style="background: var(--app-surface); border-color: var(--app-border);">
+            <button type="button" id="tab-btn-audio" onclick="setActiveTab('audio')" class="py-2 px-2 rounded-lg text-[11px] font-bold transition text-center">Audio Alerts</button>
+            <button type="button" id="tab-btn-recovery" onclick="setActiveTab('recovery')" class="py-2 px-2 rounded-lg text-[11px] font-bold transition text-center">Recovery</button>
+            <button type="button" id="tab-btn-sim" onclick="setActiveTab('sim')" class="py-2 px-2 rounded-lg text-[11px] font-bold transition text-center">SIM Guard</button>
+          </div>
+
           <!-- AUDIO ALERTS -->
-          <div class="rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
+          <div id="tab-panel-audio" class="rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full" style="background: var(--app-amber);"></span>
@@ -192,10 +215,26 @@
               </div>
               <input id="cmd-vibrate" type="text" oninput="updateStatus()" value="sms#vibrate" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-blue);" />
             </div>
+
+            <!-- Expandable Layman Explanation (Audio Alerts) -->
+            <div class="rounded-xl border overflow-hidden" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <button type="button" onclick="toggleHelp('audio')" class="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-left">
+                <span class="flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" style="color: var(--app-primary);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  How it works
+                </span>
+                <svg id="audio-help-chevron" class="w-3.5 h-3.5 transition-transform" style="color: var(--app-text-sec);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="audio-help-body" class="hidden px-3 pb-3 pt-1 text-[11px] leading-relaxed space-y-1.5 border-t" style="border-color: var(--app-border); color: var(--app-text-sec);">
+                <p>• <strong style="color: var(--app-text);">Text a keyword:</strong> Send your keyword from any phone to switch this phone to Silent, Max Volume, or Vibrate.</p>
+                <p>• <strong style="color: var(--app-text);">No internet needed:</strong> Works over normal SMS even when Wi-Fi and mobile data are off.</p>
+                <p>• <strong style="color: var(--app-text);">Exact match:</strong> Only short messages (20 characters or less) matching your exact keyword will trigger.</p>
+              </div>
+            </div>
           </div>
 
           <!-- DEVICE RECOVERY -->
-          <div class="rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
+          <div id="tab-panel-recovery" class="hidden rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full" style="background: var(--app-emerald);"></span>
@@ -232,18 +271,113 @@
             <a href="screen3_set_wallpaper_preview.html" class="block w-full py-2.5 rounded-xl text-center text-xs font-bold transition hover:opacity-90" style="background: var(--app-primary); color: var(--app-on-primary);">
               Configure Wallpaper Message
             </a>
+
+            <!-- Expandable Layman Explanation (Recovery) -->
+            <div class="rounded-xl border overflow-hidden" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <button type="button" onclick="toggleHelp('recovery')" class="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-left">
+                <span class="flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" style="color: var(--app-primary);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  How it works
+                </span>
+                <svg id="recovery-help-chevron" class="w-3.5 h-3.5 transition-transform" style="color: var(--app-text-sec);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="recovery-help-body" class="hidden px-3 pb-3 pt-1 text-[11px] leading-relaxed space-y-1.5 border-t" style="border-color: var(--app-border); color: var(--app-text-sec);">
+                <p>• <strong style="color: var(--app-text);">One text, instant action:</strong> Texting your recovery keyword can reply with a Google Maps location link and put your contact message on the lock screen.</p>
+                <p>• <strong style="color: var(--app-text);">Works without an account:</strong> No cloud login required — replies directly to the phone that texted you.</p>
+                <p>• <strong style="color: var(--app-text);">Custom message:</strong> Tap <em>Configure Wallpaper Message</em> above to set your owner details.</p>
+              </div>
+            </div>
           </div>
 
-          <!-- Command Cheat-Sheet -->
-          <div class="rounded-2xl p-4 space-y-2.5 border" style="background: var(--app-surface); border-color: var(--app-border);">
+          <!-- SIM TAMPER PROTECTION -->
+          <div id="tab-panel-sim" class="hidden rounded-2xl p-4 space-y-3 border" style="background: var(--app-surface); border-color: var(--app-border);">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--app-text-sec);">Command Cheat-Sheet</span>
-              <button id="copy-toast" onclick="copyCheatSheet()" class="text-[11px] font-semibold flex items-center gap-1" style="color: var(--app-primary);">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                <span id="copy-label">Copy All</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background: var(--app-amber);"></span>
+                <span class="text-[11px] font-bold tracking-wider uppercase" style="color: var(--app-amber);">SIM Tamper Protection</span>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full" style="background: var(--app-surface-2); color: var(--app-text-sec);">Tray Sensor</span>
             </div>
-            <div id="cheat-sheet" class="text-[11px] font-mono space-y-1 p-2.5 rounded-xl border" style="background: var(--app-bg); border-color: var(--app-border); color: var(--app-text-sec);"></div>
+
+            <div class="rounded-xl p-3 flex items-center justify-between border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: rgba(245, 158, 11, 0.15); color: var(--app-amber);">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M9 14h6M9 18h6M10 10h4"/></svg>
+                </div>
+                <div>
+                  <div class="text-sm font-medium">SIM Removal Alarm</div>
+                  <div class="text-[11px]" style="color: var(--app-text-sec);">Wallpaper + loud alarm</div>
+                </div>
+              </div>
+              <input id="sw-sim" type="checkbox" onchange="updateStatus()" class="m3-switch" />
+            </div>
+
+            <!-- Trigger When -->
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-medium" style="color: var(--app-text-sec);">Trigger when</label>
+              <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+                <button type="button" id="trig-locked" onclick="setSimTrigger('locked')" class="py-1.5 px-2 rounded-lg border text-center transition">Locked only</button>
+                <button type="button" id="trig-unlocked" onclick="setSimTrigger('unlocked')" class="py-1.5 px-2 rounded-lg border text-center transition">Unlocked only</button>
+                <button type="button" id="trig-both" onclick="setSimTrigger('both')" class="py-1.5 px-2 rounded-lg border text-center transition">Both</button>
+              </div>
+            </div>
+
+            <!-- Alarm Sound -->
+            <div class="rounded-xl p-3 space-y-2 border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-medium" style="color: var(--app-text-sec);">Alarm sound</div>
+                  <div id="sim-alarm-label" class="text-xs font-semibold">System Default</div>
+                </div>
+                <select id="sim-alarm-select" onchange="setSimAlarm(this.value)" class="px-2.5 py-1 text-[11px] font-medium rounded-lg border focus:outline-none" style="background: var(--app-surface); border-color: var(--app-border); color: var(--app-text);">
+                  <option value="System Default">System Default</option>
+                  <option value="Siren Alert (System)">Siren Alert (System)</option>
+                  <option value="Loud Buzzer (System)">Loud Buzzer (System)</option>
+                  <option value="my_siren.mp3 (Gallery / Files)">Choose from Gallery / Files…</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Flashlight Strobe -->
+            <div class="rounded-xl p-3 flex items-center justify-between border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div>
+                <div class="text-xs font-medium">Flashlight Strobe</div>
+                <div class="text-[11px]" style="color: var(--app-text-sec);">Blink rear torch while alarm rings</div>
+              </div>
+              <input id="sw-sim-flash" type="checkbox" checked class="m3-switch" />
+            </div>
+
+            <!-- SIM-Swap Trusted Contact SMS -->
+            <div class="rounded-xl p-3 space-y-2 border" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-medium">Alert Trusted Contact on New SIM</div>
+                  <div class="text-[11px]" style="color: var(--app-text-sec);">Texts backup number if another SIM is inserted</div>
+                </div>
+                <input id="sw-sim-swap" type="checkbox" class="m3-switch" />
+              </div>
+              <input id="sim-trusted-phone" type="tel" placeholder="+1 555 019 2834" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border bg-transparent focus:outline-none" style="border-color: var(--app-border); color: var(--app-text);" />
+            </div>
+
+            <!-- Expandable Layman Explanation -->
+            <div class="rounded-xl border overflow-hidden" style="background: var(--app-surface-2); border-color: var(--app-border);">
+              <button type="button" onclick="toggleHelp('sim')" class="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-left">
+                <span class="flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" style="color: var(--app-primary);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  How it works
+                </span>
+                <svg id="sim-help-chevron" class="w-3.5 h-3.5 transition-transform" style="color: var(--app-text-sec);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="sim-help-body" class="hidden px-3 pb-3 pt-1 text-[11px] leading-relaxed space-y-1.5 border-t" style="border-color: var(--app-border); color: var(--app-text-sec);">
+                <p>• <strong style="color: var(--app-text);">Watches the SIM tray, not signal:</strong> Detects if the SIM card is physically pulled out.</p>
+                <p>• <strong style="color: var(--app-text);">No false alarms:</strong> Losing signal in an elevator or turning on Airplane Mode will never set off the alarm.</p>
+                <p>• <strong style="color: var(--app-text);">3-second check:</strong> Waits 3 seconds to ignore quick tray bumps before acting.</p>
+                <p>• <strong style="color: var(--app-text);">What happens:</strong> Applies your lock screen wallpaper (if set), plays a loud alarm, flashes the torch, saves location, and shows a persistent notification.</p>
+                <p>• <strong style="color: var(--app-text);">How to stop it:</strong> Unlock your phone first, then tap <strong>Stop</strong> on the notification or <strong>Stop Alarm</strong> at the top of the Home screen. Once stopped, it won't ring again until you put a SIM back in and remove it again later.</p>
+                <p>• <strong style="color: var(--app-text);">Security tip:</strong> Enable <em>"Require unlock for Airplane mode / Power off"</em> in your phone's Lock screen settings if supported.</p>
+                <p class="opacity-80">Note: Turning a SIM off in phone Settings or popping the tray out slightly can also trigger on some phones.</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -251,6 +385,22 @@
   </div>
 
   <script>
+    function setActiveTab(tab) {
+      ['audio', 'recovery', 'sim'].forEach(t => {
+        const panel = document.getElementById('tab-panel-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        const active = t === tab;
+        panel.classList.toggle('hidden', !active);
+        if (active) {
+          btn.style.background = 'var(--app-primary)';
+          btn.style.color = 'var(--app-on-primary)';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.color = 'var(--app-text-sec)';
+        }
+      });
+    }
+
     function setTheme(mode) {
       const phone = document.getElementById('phone');
       phone.className = phone.className.replace(/phone-(light|dark)/, 'phone-' + mode);
@@ -262,9 +412,49 @@
         : 'px-3 py-1.5 rounded-md font-medium text-slate-400';
     }
 
+    let simTrigger = 'locked';
+
+    function setSimTrigger(mode) {
+      simTrigger = mode;
+      const map = { locked: 'trig-locked', unlocked: 'trig-unlocked', both: 'trig-both' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (k === mode) {
+          el.style.background = 'var(--app-primary)';
+          el.style.color = 'var(--app-on-primary)';
+          el.style.borderColor = 'var(--app-primary)';
+        } else {
+          el.style.background = 'var(--app-surface-2)';
+          el.style.color = 'var(--app-text-sec)';
+          el.style.borderColor = 'var(--app-border)';
+        }
+      });
+      updateStatus();
+    }
+
+    function toggleAlarmBanner(forceState) {
+      const banner = document.getElementById('alarm-active-banner');
+      const show = typeof forceState === 'boolean' ? forceState : banner.classList.contains('hidden');
+      banner.classList.toggle('hidden', !show);
+      const btn = document.getElementById('btn-sim-alarm');
+      btn.textContent = show ? 'Hide Ringing Alarm' : 'Simulate Ringing Alarm';
+    }
+
+    function setSimAlarm(name) {
+      document.getElementById('sim-alarm-label').textContent = name;
+      updateStatus();
+    }
+
+    function toggleHelp(section) {
+      const body = document.getElementById(section + '-help-body');
+      const chev = document.getElementById(section + '-help-chevron');
+      const hidden = body.classList.toggle('hidden');
+      chev.style.transform = hidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
     function applyPreset(p) {
       const on = p === 'all_on' || p === 'custom';
-      ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper'].forEach(id => {
+      ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper', 'sw-sim'].forEach(id => {
         document.getElementById(id).checked = on;
       });
       if (p === 'custom') {
@@ -281,43 +471,20 @@
       updateStatus();
     }
 
-    function getActiveLines() {
-      const lines = [];
-      if (document.getElementById('sw-silent').checked) lines.push(`Silent: ${document.getElementById('cmd-silent').value}`);
-      if (document.getElementById('sw-volume').checked) lines.push(`Max Vol: ${document.getElementById('cmd-volume').value}`);
-      if (document.getElementById('sw-vibrate').checked) lines.push(`Vibrate: ${document.getElementById('cmd-vibrate').value}`);
-      if (document.getElementById('sw-location').checked) lines.push(`Location: ${document.getElementById('cmd-find').value}`);
-      if (document.getElementById('sw-wallpaper').checked) lines.push(`Wallpaper: ${document.getElementById('cmd-find').value}`);
-      return lines;
-    }
-
     function updateStatus() {
-      const ids = ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper'];
+      const ids = ['sw-silent', 'sw-volume', 'sw-vibrate', 'sw-location', 'sw-wallpaper', 'sw-sim'];
       const count = ids.filter(id => document.getElementById(id).checked).length;
       const armed = count > 0;
 
       document.getElementById('status-title').textContent = armed ? 'ARMED • Listening for SMS' : 'PAUSED • No triggers active';
-      document.getElementById('status-sub').textContent = `${count} of 5 triggers active`;
+      document.getElementById('status-sub').textContent = `${count} of 6 triggers active`;
       document.getElementById('pulse-bg').style.display = armed ? 'block' : 'none';
       document.getElementById('status-dot').style.background = armed ? 'var(--app-emerald)' : 'var(--app-amber)';
-
-      const lines = getActiveLines();
-      const sheet = document.getElementById('cheat-sheet');
-      sheet.innerHTML = lines.length
-        ? lines.map(l => `<div>• ${l}</div>`).join('')
-        : '<div class="opacity-60">Enable at least one command to generate cheat-sheet.</div>';
-    }
-
-    function copyCheatSheet() {
-      const lines = getActiveLines();
-      const text = lines.length ? lines.join('\n') : 'No active SMS commands';
-      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-      const label = document.getElementById('copy-label');
-      label.textContent = 'Copied!';
-      setTimeout(() => { label.textContent = 'Copy All'; }, 1400);
     }
 
     setTheme('dark');
+    setActiveTab('sim');
+    setSimTrigger('locked');
     applyPreset('all_on');
   </script>
 </body>

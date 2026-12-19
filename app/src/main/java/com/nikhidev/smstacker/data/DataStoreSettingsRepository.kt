@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -35,6 +36,24 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
                 wallpaperEnabled = prefs[KEY_WALLPAPER_ENABLED] ?: false,
                 wallpaperMessage = prefs[KEY_WALLPAPER_MESSAGE]
                     ?: FindPhoneSettings.DEFAULT_WALLPAPER_MESSAGE
+            ),
+            simGuard = SimGuardSettings(
+                simRemovalEnabled = prefs[KEY_SIM_REMOVAL_ENABLED] ?: false,
+                simTriggerCondition = prefs[KEY_SIM_TRIGGER_CONDITION]
+                    ?.let { raw -> runCatching { SimTriggerCondition.valueOf(raw) }.getOrNull() }
+                    ?: SimTriggerCondition.LOCKED_ONLY,
+                simAlarmUri = prefs[KEY_SIM_ALARM_URI],
+                simAlarmName = prefs[KEY_SIM_ALARM_NAME]
+                    ?: SimGuardSettings.DEFAULT_ALARM_NAME,
+                simFlashlightEnabled = prefs[KEY_SIM_FLASHLIGHT_ENABLED] ?: true,
+                simSwapSmsEnabled = prefs[KEY_SIM_SWAP_SMS_ENABLED] ?: false,
+                trustedContactNumber = prefs[KEY_TRUSTED_CONTACT_NUMBER] ?: "",
+                trustedSimSubscriptionIds = prefs[KEY_TRUSTED_SIM_SUBSCRIPTION_IDS]
+                    ?.mapNotNull { it.toIntOrNull() }
+                    ?.toSet()
+                    ?: emptySet(),
+                lastTamperLog = prefs[KEY_LAST_TAMPER_LOG] ?: "",
+                simBaselineStates = decodeBaselineStates(prefs[KEY_SIM_BASELINE_STATES] ?: "")
             )
         )
     }
@@ -73,6 +92,51 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
         context.dataStore.edit { it[KEY_WALLPAPER_MESSAGE] = message }
     }
 
+    override suspend fun setSimRemovalEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_SIM_REMOVAL_ENABLED] = enabled }
+    }
+
+    override suspend fun setSimTriggerCondition(condition: SimTriggerCondition) {
+        context.dataStore.edit { it[KEY_SIM_TRIGGER_CONDITION] = condition.name }
+    }
+
+    override suspend fun setSimAlarm(uri: String?, name: String) {
+        context.dataStore.edit { prefs ->
+            if (uri == null) {
+                prefs.remove(KEY_SIM_ALARM_URI)
+            } else {
+                prefs[KEY_SIM_ALARM_URI] = uri
+            }
+            prefs[KEY_SIM_ALARM_NAME] = name
+        }
+    }
+
+    override suspend fun setSimFlashlightEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_SIM_FLASHLIGHT_ENABLED] = enabled }
+    }
+
+    override suspend fun setSimSwapSmsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_SIM_SWAP_SMS_ENABLED] = enabled }
+    }
+
+    override suspend fun setTrustedContactNumber(number: String) {
+        context.dataStore.edit { it[KEY_TRUSTED_CONTACT_NUMBER] = number }
+    }
+
+    override suspend fun setTrustedSimSubscriptionIds(ids: Set<Int>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_TRUSTED_SIM_SUBSCRIPTION_IDS] = ids.map { it.toString() }.toSet()
+        }
+    }
+
+    override suspend fun setLastTamperLog(log: String) {
+        context.dataStore.edit { it[KEY_LAST_TAMPER_LOG] = log }
+    }
+
+    override suspend fun setSimBaselineStates(states: Map<Int, Int>) {
+        context.dataStore.edit { it[KEY_SIM_BASELINE_STATES] = encodeBaselineStates(states) }
+    }
+
     override fun getWallpaperFile(): File = File(context.filesDir, WALLPAPER_FILE_NAME)
 
     companion object {
@@ -88,5 +152,33 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
         private val KEY_LOCATION_ENABLED = booleanPreferencesKey("location_enabled")
         private val KEY_WALLPAPER_ENABLED = booleanPreferencesKey("wallpaper_enabled")
         private val KEY_WALLPAPER_MESSAGE = stringPreferencesKey("wallpaper_message")
+        private val KEY_SIM_REMOVAL_ENABLED = booleanPreferencesKey("sim_removal_enabled")
+        private val KEY_SIM_TRIGGER_CONDITION = stringPreferencesKey("sim_trigger_condition")
+        private val KEY_SIM_ALARM_URI = stringPreferencesKey("sim_alarm_uri")
+        private val KEY_SIM_ALARM_NAME = stringPreferencesKey("sim_alarm_name")
+        private val KEY_SIM_FLASHLIGHT_ENABLED = booleanPreferencesKey("sim_flashlight_enabled")
+        private val KEY_SIM_SWAP_SMS_ENABLED = booleanPreferencesKey("sim_swap_sms_enabled")
+        private val KEY_TRUSTED_CONTACT_NUMBER = stringPreferencesKey("trusted_contact_number")
+        private val KEY_TRUSTED_SIM_SUBSCRIPTION_IDS = stringSetPreferencesKey("trusted_sim_subscription_ids")
+        private val KEY_LAST_TAMPER_LOG = stringPreferencesKey("last_tamper_log")
+        private val KEY_SIM_BASELINE_STATES = stringPreferencesKey("sim_baseline_states")
+
+        internal fun encodeBaselineStates(states: Map<Int, Int>): String =
+            states.entries
+                .sortedBy { it.key }
+                .joinToString(",") { "${it.key}:${it.value}" }
+
+        internal fun decodeBaselineStates(raw: String): Map<Int, Int> {
+            if (raw.isBlank()) return emptyMap()
+            return raw.split(",")
+                .mapNotNull { entry ->
+                    val parts = entry.split(":")
+                    if (parts.size != 2) return@mapNotNull null
+                    val slot = parts[0].toIntOrNull() ?: return@mapNotNull null
+                    val state = parts[1].toIntOrNull() ?: return@mapNotNull null
+                    slot to state
+                }
+                .toMap()
+        }
     }
 }
