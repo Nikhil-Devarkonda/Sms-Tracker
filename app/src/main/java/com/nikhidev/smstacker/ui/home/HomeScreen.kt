@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCardAlert
 import androidx.compose.material.icons.filled.Sms
@@ -120,6 +121,7 @@ fun HomeScreen(
     onNavigateToSetWallpaper: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToLogs: () -> Unit = {},
+    onNavigateToSimulator: () -> Unit = {},
     isDarkTheme: Boolean = false,
     onToggleTheme: () -> Unit = {}
 ) {
@@ -145,7 +147,43 @@ fun HomeScreen(
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* User toggles location switch again once granted */ }
+    ) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val bgGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        when {
+            (fineGranted || coarseGranted) && bgGranted -> {
+                viewModel.setLocationEnabled(true)
+            }
+            (fineGranted || coarseGranted) && !bgGranted -> {
+                Toast.makeText(
+                    context,
+                    "Please select 'Allow all the time' for location access",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            else -> {
+                Toast.makeText(
+                    context,
+                    "Location permission is required to enable Location SMS",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     val wallpaperPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -242,15 +280,16 @@ fun HomeScreen(
             true
         }
 
-        if (fineGranted && coarseGranted && bgGranted) return true
+        if ((fineGranted || coarseGranted) && bgGranted) return true
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && (fineGranted || coarseGranted)) {
+            Toast.makeText(
+                context,
+                "Please select 'Allow all the time' for background location",
+                Toast.LENGTH_LONG
+            ).show()
             locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION
-                )
+                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             )
         } else {
             locationPermissionLauncher.launch(
@@ -393,6 +432,7 @@ fun HomeScreen(
         onNavigateToSetWallpaper = onNavigateToSetWallpaper,
         onNavigateToAbout = onNavigateToAbout,
         onNavigateToLogs = onNavigateToLogs,
+        onNavigateToSimulator = onNavigateToSimulator,
         isDarkTheme = isDarkTheme,
         onToggleTheme = onToggleTheme
     )
@@ -433,6 +473,7 @@ fun HomeScreenContent(
     onNavigateToSetWallpaper: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToLogs: () -> Unit = {},
+    onNavigateToSimulator: () -> Unit = {},
     isDarkTheme: Boolean = false,
     onToggleTheme: () -> Unit = {}
 ) {
@@ -509,6 +550,16 @@ fun HomeScreenContent(
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
                             contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode"
+                        )
+                    }
+                    IconButton(
+                        onClick = onNavigateToSimulator,
+                        modifier = Modifier.testTag("simulator_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Science,
+                            contentDescription = "Simulator",
+                            tint = GuardianAmber
                         )
                     }
                     IconButton(

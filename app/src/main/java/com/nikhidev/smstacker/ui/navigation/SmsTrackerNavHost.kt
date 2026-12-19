@@ -17,6 +17,9 @@ import com.nikhidev.smstacker.ui.home.HomeScreen
 import com.nikhidev.smstacker.ui.home.HomeViewModel
 import com.nikhidev.smstacker.ui.logs.LogsScreen
 import com.nikhidev.smstacker.ui.logs.LogsViewModel
+import com.nikhidev.smstacker.ui.simulator.SimulatorScreen
+import com.nikhidev.smstacker.ui.simulator.SimulatorViewModel
+import com.nikhidev.smstacker.ui.simulator.readDeviceReadiness
 import com.nikhidev.smstacker.ui.splash.SplashScreen
 import com.nikhidev.smstacker.ui.wallpaper.SetWallpaperScreen
 import com.nikhidev.smstacker.ui.wallpaper.WallpaperPreviewScreen
@@ -32,6 +35,7 @@ object Routes {
     const val WALLPAPER_PREVIEW = "wallpaper_preview?message={message}"
     const val ABOUT = "about"
     const val LOGS = "logs"
+    const val SIMULATOR = "simulator"
 
     fun wallpaperPreview(message: String): String =
         "wallpaper_preview?message=${Uri.encode(message)}"
@@ -71,6 +75,7 @@ fun SmsTrackerNavHost(
                 onNavigateToSetWallpaper = { navController.navigate(Routes.SET_WALLPAPER) },
                 onNavigateToAbout = { navController.navigate(Routes.ABOUT) },
                 onNavigateToLogs = { navController.navigate(Routes.LOGS) },
+                onNavigateToSimulator = { navController.navigate(Routes.SIMULATOR) },
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme
             )
@@ -118,6 +123,25 @@ fun SmsTrackerNavHost(
             LogsScreen(
                 viewModel = logsViewModel,
                 onBack = { navController.popBackStack() },
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme
+            )
+        }
+
+        composable(Routes.SIMULATOR) {
+            val simulatorViewModel: SimulatorViewModel = viewModel(
+                factory = SimulatorViewModel.Factory(
+                    context = context,
+                    settingsRepository = settingsRepository,
+                    logRepository = logRepository,
+                    readinessProvider = { readDeviceReadiness(context, settingsRepository) }
+                )
+            )
+            SimulatorScreen(
+                viewModel = simulatorViewModel,
+                onBack = { navController.popBackStack() },
+                onNavigateToLogs = { navController.navigate(Routes.LOGS) },
+                onNavigateToSetWallpaper = { navController.navigate(Routes.SET_WALLPAPER) },
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme
             )

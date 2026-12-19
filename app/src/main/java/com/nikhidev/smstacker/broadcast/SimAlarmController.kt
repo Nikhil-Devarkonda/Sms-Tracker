@@ -78,7 +78,8 @@ object SimAlarmController {
         context: Context,
         alarmUriString: String?,
         flashlightEnabled: Boolean,
-        alarmName: String = "System Default"
+        alarmName: String = "System Default",
+        simulated: Boolean = false
     ) {
         val appContext = context.applicationContext
         volumeSnapBackLoggedForSession = false
@@ -107,7 +108,8 @@ object SimAlarmController {
                 triggerSource = LogTriggerSources.SIM_REMOVAL,
                 outcome = LogOutcomes.SUCCESS,
                 deviceContext = if (notifPosted) "Ongoing notification posted" else "Notification permission missing",
-                metadataJson = SqliteActivityLogRepository.encodeMetadata(
+                metadataJson = buildMeta(
+                    simulated = simulated,
                     "Alarm Sound" to alarmName,
                     "Flashlight" to if (flashlightEnabled) "Enabled" else "Disabled",
                     "Notification" to if (notifPosted) "Posted (ID $NOTIFICATION_ID)" else "Not posted"
@@ -117,17 +119,19 @@ object SimAlarmController {
     }
 
     /**
-     * Stops the alarm only if the device is unlocked.
+     * Stops the alarm only if the device is unlocked (unless forceAssumeLocked is used by Simulator).
      * Returns true if stopped, false if blocked because the device is still locked.
      */
     @Synchronized
     fun stopAlarm(
         context: Context,
-        source: String = LogTriggerSources.USER_IN_APP
+        source: String = LogTriggerSources.USER_IN_APP,
+        simulated: Boolean = false,
+        forceAssumeLocked: Boolean = false
     ): Boolean {
         val appContext = context.applicationContext
         val keyguardManager = appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        if (keyguardManager.isKeyguardLocked) {
+        if (forceAssumeLocked || keyguardManager.isKeyguardLocked) {
             Log.i(TAG, "Stop requested while locked; ignoring")
             logAsync(
                 appContext,
@@ -137,10 +141,15 @@ object SimAlarmController {
                     severity = LogSeverity.WARNING,
                     eventType = LogEventTypes.ALARM_STOP_BLOCKED,
                     title = "Stop Alarm Blocked",
-                    summary = "Stop requested while phone was still locked",
+                    summary = if (forceAssumeLocked) {
+                        "Simulated stop requested while phone treated as locked"
+                    } else {
+                        "Stop requested while phone was still locked"
+                    },
                     triggerSource = source,
                     outcome = LogOutcomes.BLOCKED_LOCKED,
-                    deviceContext = "Locked · Alarm kept ringing"
+                    deviceContext = "Locked · Alarm kept ringing",
+                    metadataJson = buildMeta(simulated)
                 )
             )
             return false
@@ -168,10 +177,105 @@ object SimAlarmController {
                 },
                 triggerSource = source,
                 outcome = LogOutcomes.SUCCESS,
-                deviceContext = "Unlocked · Torch Off"
+                deviceContext = "Unlocked · Torch Off",
+                metadataJson = buildMeta(simulated)
             )
         )
         return true
+    }
+
+    @Synchronized
+    fun previewAlarmSoundOnly(
+        context: Context,
+        alarmUriString: String?,
+        alarmName: String = "System Default",
+        simulated: Boolean = true
+    ) {
+        val appContext = context.applicationContext
+        startMediaPlayer(appContext, alarmUriString)
+        logAsync(
+            appContext,
+            ActivityLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                category = LogCategory.TRIGGER,
+                severity = LogSeverity.INFO,
+                eventType = LogEventTypes.ALARM_STARTED,
+                title = "Alarm Sound Test Started",
+                summary = "Previewing \"$alarmName\" (sound only)",
+                triggerSource = LogTriggerSources.SIM_REMOVAL,
+                outcome = LogOutcomes.SUCCESS,
+                metadataJson = buildMeta(simulated, "Component" to "Sound Only", "Alarm Sound" to alarmName)
+            )
+        )
+    }
+
+    @Synchronized
+    fun stopAlarmSoundPreview() {
+        stopMediaPlayer()
+    }
+
+    fun testFlashlightStrobe(
+        context: Context,
+        durationMs: Long = 3_000L,
+        simulated: Boolean = true
+    ) {
+        val appContext = context.applicationContext
+        startFlashlightStrobe(appContext)
+        logAsync(
+            appContext,
+            ActivityLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                category = LogCategory.TRIGGER,
+                severity = LogSeverity.INFO,
+                eventType = LogEventTypes.ALARM_STARTED,
+                title = "Flashlight Strobe Test",
+                summary = "Rear torch strobe for ${durationMs / 1000}s",
+                triggerSource = LogTriggerSources.SIM_REMOVAL,
+                outcome = LogOutcomes.SUCCESS,
+                metadataJson = buildMeta(simulated, "Component" to "Flashlight Strobe", "Duration" to "${durationMs}ms")
+            )
+        )
+        scope.launch {
+            delay(durationMs)
+            if (!_isAlarmActive.value) {
+                stopFlashlightStrobe(appContext)
+            }
+        }
+    }
+
+    fun testOngoingNotification(
+        context: Context,
+        simulated: Boolean = true
+    ): Boolean {
+        val appContext = context.applicationContext
+        val posted = postOngoingNotification(appContext)
+        logAsync(
+            appContext,
+            ActivityLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                category = LogCategory.TRIGGER,
+                severity = if (posted) LogSeverity.INFO else LogSeverity.WARNING,
+                eventType = if (posted) LogEventTypes.ALARM_STARTED else LogEventTypes.ALARM_NOTIFICATION_FAILED,
+                title = if (posted) "Alarm Notification Test Posted" else "Alarm Notification Blocked",
+                summary = if (posted) "Posted ongoing Stop notification (ID $NOTIFICATION_ID)" else "POST_NOTIFICATIONS permission not granted",
+                triggerSource = LogTriggerSources.SIM_REMOVAL,
+                outcome = if (posted) LogOutcomes.SUCCESS else LogOutcomes.FAILED_PERMISSION,
+                metadataJson = buildMeta(simulated, "Component" to "Notification")
+            )
+        )
+        return posted
+    }
+
+    private fun buildMeta(
+        simulated: Boolean,
+        vararg pairs: Pair<String, String?>
+    ): String? {
+        val allPairs = if (simulated) {
+            arrayOf(*pairs, "Simulated" to "true")
+        } else {
+            pairs
+        }
+        return SqliteActivityLogRepository.encodeMetadata(*allPairs)
     }
 
     private fun enforceMaxVolume(context: Context, isVolumeSnapBack: Boolean) {
