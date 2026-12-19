@@ -28,6 +28,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.nikhidev.smstacker.MainActivity
 import com.nikhidev.smstacker.R
+import com.nikhidev.smstacker.data.ActivityLogEntry
+import com.nikhidev.smstacker.data.LogCategory
+import com.nikhidev.smstacker.data.LogEventTypes
+import com.nikhidev.smstacker.data.LogOutcomes
+import com.nikhidev.smstacker.data.LogSeverity
+import com.nikhidev.smstacker.data.LogTriggerSources
+import com.nikhidev.smstacker.data.SqliteActivityLogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,20 +63,26 @@ object SimAlarmController {
     val isAlarmActive: StateFlow<Boolean> = _isAlarmActive.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val logScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mediaPlayer: MediaPlayer? = null
     private var strobeJob: Job? = null
     private var volumeReceiver: BroadcastReceiver? = null
     private var volumeObserver: ContentObserver? = null
     private var torchCameraId: String? = null
 
+    @Volatile
+    private var volumeSnapBackLoggedForSession = false
+
     @Synchronized
     fun startAlarm(
         context: Context,
         alarmUriString: String?,
-        flashlightEnabled: Boolean
+        flashlightEnabled: Boolean,
+        alarmName: String = "System Default"
     ) {
         val appContext = context.applicationContext
-        enforceMaxVolume(appContext)
+        volumeSnapBackLoggedForSession = false
+        enforceMaxVolume(appContext, isVolumeSnapBack = false)
         startMediaPlayer(appContext, alarmUriString)
         registerVolumeEnforcement(appContext)
 
@@ -79,8 +92,28 @@ object SimAlarmController {
             stopFlashlightStrobe(appContext)
         }
 
-        postOngoingNotification(appContext)
+        val notifPosted = postOngoingNotification(appContext)
         _isAlarmActive.value = true
+
+        logAsync(
+            appContext,
+            ActivityLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                category = LogCategory.TRIGGER,
+                severity = LogSeverity.ALERT,
+                eventType = LogEventTypes.ALARM_STARTED,
+                title = "SIM Removal Alarm Started",
+                summary = "Playing \"$alarmName\" at max volume · Flashlight ${if (flashlightEnabled) "ON" else "OFF"}",
+                triggerSource = LogTriggerSources.SIM_REMOVAL,
+                outcome = LogOutcomes.SUCCESS,
+                deviceContext = if (notifPosted) "Ongoing notification posted" else "Notification permission missing",
+                metadataJson = SqliteActivityLogRepository.encodeMetadata(
+                    "Alarm Sound" to alarmName,
+                    "Flashlight" to if (flashlightEnabled) "Enabled" else "Disabled",
+                    "Notification" to if (notifPosted) "Posted (ID $NOTIFICATION_ID)" else "Not posted"
+                )
+            )
+        )
     }
 
     /**
@@ -88,11 +121,28 @@ object SimAlarmController {
      * Returns true if stopped, false if blocked because the device is still locked.
      */
     @Synchronized
-    fun stopAlarm(context: Context): Boolean {
+    fun stopAlarm(
+        context: Context,
+        source: String = LogTriggerSources.USER_IN_APP
+    ): Boolean {
         val appContext = context.applicationContext
         val keyguardManager = appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (keyguardManager.isKeyguardLocked) {
             Log.i(TAG, "Stop requested while locked; ignoring")
+            logAsync(
+                appContext,
+                ActivityLogEntry(
+                    timestampMs = System.currentTimeMillis(),
+                    category = LogCategory.TRIGGER,
+                    severity = LogSeverity.WARNING,
+                    eventType = LogEventTypes.ALARM_STOP_BLOCKED,
+                    title = "Stop Alarm Blocked",
+                    summary = "Stop requested while phone was still locked",
+                    triggerSource = source,
+                    outcome = LogOutcomes.BLOCKED_LOCKED,
+                    deviceContext = "Locked · Alarm kept ringing"
+                )
+            )
             return false
         }
 
@@ -101,31 +151,78 @@ object SimAlarmController {
         stopFlashlightStrobe(appContext)
         cancelNotification(appContext)
         _isAlarmActive.value = false
+        volumeSnapBackLoggedForSession = false
+
+        logAsync(
+            appContext,
+            ActivityLogEntry(
+                timestampMs = System.currentTimeMillis(),
+                category = LogCategory.TRIGGER,
+                severity = LogSeverity.INFO,
+                eventType = LogEventTypes.ALARM_STOPPED,
+                title = "SIM Alarm Stopped",
+                summary = if (source == LogTriggerSources.NOTIFICATION) {
+                    "Stopped from notification after device unlocked"
+                } else {
+                    "Stopped from in-app banner after device unlocked"
+                },
+                triggerSource = source,
+                outcome = LogOutcomes.SUCCESS,
+                deviceContext = "Unlocked · Torch Off"
+            )
+        )
         return true
     }
 
-    private fun enforceMaxVolume(context: Context) {
+    private fun enforceMaxVolume(context: Context, isVolumeSnapBack: Boolean) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         try {
+            val maxAlarm = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            val currentAlarm = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+            val maxRing = audioManager.getStreamMaxVolume(AudioManager.STREAM_RING)
+            val currentRing = audioManager.getStreamVolume(AudioManager.STREAM_RING)
+
             if (notificationManager.isNotificationPolicyAccessGranted) {
                 audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                audioManager.setStreamVolume(
-                    AudioManager.STREAM_RING,
-                    audioManager.getStreamMaxVolume(AudioManager.STREAM_RING),
-                    0
+                audioManager.setStreamVolume(AudioManager.STREAM_RING, maxRing, 0)
+            }
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
+
+            val wasLowered = currentAlarm < maxAlarm ||
+                (notificationManager.isNotificationPolicyAccessGranted && currentRing < maxRing)
+            if (isVolumeSnapBack && wasLowered && !volumeSnapBackLoggedForSession) {
+                volumeSnapBackLoggedForSession = true
+                logAsync(
+                    context,
+                    ActivityLogEntry(
+                        timestampMs = System.currentTimeMillis(),
+                        category = LogCategory.TRIGGER,
+                        severity = LogSeverity.WARNING,
+                        eventType = LogEventTypes.ALARM_VOLUME_SNAPBACK,
+                        title = "Volume Lowering Blocked",
+                        summary = "Forced alarm volume back to max (logged once per session)",
+                        triggerSource = LogTriggerSources.SYSTEM,
+                        outcome = LogOutcomes.SUCCESS,
+                        deviceContext = "STREAM_ALARM → $maxAlarm/$maxAlarm",
+                        metadataJson = SqliteActivityLogRepository.encodeMetadata(
+                            "Policy" to "Once per alarm session",
+                            "STREAM_ALARM" to "$maxAlarm/$maxAlarm",
+                            "STREAM_RING" to if (notificationManager.isNotificationPolicyAccessGranted) "$maxRing/$maxRing" else "No DND access"
+                        )
+                    )
                 )
             }
-            audioManager.setStreamVolume(
-                AudioManager.STREAM_ALARM,
-                audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
-                0
-            )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to enforce max volume", e)
         }
+    }
+
+    private fun logAsync(context: Context, entry: ActivityLogEntry) {
+        val repo = SqliteActivityLogRepository.getInstance(context)
+        logScope.launch { repo.log(entry) }
     }
 
     private fun startMediaPlayer(context: Context, alarmUriString: String?) {
@@ -176,7 +273,7 @@ object SimAlarmController {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 if (_isAlarmActive.value) {
-                    enforceMaxVolume(context)
+                    enforceMaxVolume(context, isVolumeSnapBack = true)
                 }
             }
         }
@@ -193,7 +290,7 @@ object SimAlarmController {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 if (_isAlarmActive.value) {
-                    enforceMaxVolume(context)
+                    enforceMaxVolume(context, isVolumeSnapBack = true)
                 }
             }
         }
@@ -257,7 +354,7 @@ object SimAlarmController {
         }
     }
 
-    private fun postOngoingNotification(context: Context) {
+    private fun postOngoingNotification(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.checkSelfPermission(
                 context,
@@ -265,7 +362,20 @@ object SimAlarmController {
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             Log.w(TAG, "POST_NOTIFICATIONS not granted; cannot post alarm notification")
-            return
+            logAsync(
+                context,
+                ActivityLogEntry(
+                    timestampMs = System.currentTimeMillis(),
+                    category = LogCategory.TRIGGER,
+                    severity = LogSeverity.WARNING,
+                    eventType = LogEventTypes.ALARM_NOTIFICATION_FAILED,
+                    title = "Alarm Notification Blocked",
+                    summary = "POST_NOTIFICATIONS permission not granted",
+                    triggerSource = LogTriggerSources.SIM_REMOVAL,
+                    outcome = LogOutcomes.FAILED_PERMISSION
+                )
+            )
+            return false
         }
 
         val notificationManager =
@@ -315,6 +425,7 @@ object SimAlarmController {
             .build()
 
         notificationManager.notify(NOTIFICATION_ID, notification)
+        return true
     }
 
     private fun cancelNotification(context: Context) {

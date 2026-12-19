@@ -88,5 +88,9 @@ class FakeSettingsRepository(
         state.update { it.copy(simGuard = it.simGuard.copy(simBaselineStates = states)) }
     }
 
+    override suspend fun setDarkMode(enabled: Boolean) {
+        state.update { it.copy(darkMode = enabled) }
+    }
+
     override fun getWallpaperFile(): File = wallpaperFile
 }

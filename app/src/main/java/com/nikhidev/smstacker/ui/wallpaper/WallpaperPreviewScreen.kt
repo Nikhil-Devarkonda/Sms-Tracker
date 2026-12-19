@@ -91,7 +91,7 @@ fun WallpaperPreviewScreen(
 private fun WallpaperPreviewScreenPreview() {
     SmsTrackerTheme(darkTheme = true) {
         WallpaperPreviewScreen(
-            message = "This mobile is lost by\nowner\nPlease call\n{}\n to return it",
+            message = "This phone is lost.\nPlease call <your number>\nto return it.",
             onDismiss = {}
         )
     }

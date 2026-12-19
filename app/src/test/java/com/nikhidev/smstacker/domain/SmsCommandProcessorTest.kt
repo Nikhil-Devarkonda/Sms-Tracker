@@ -77,4 +77,22 @@ class SmsCommandProcessorTest {
         val result = SmsCommandProcessor.evaluate("sms#find_phone", onlyLocation)
         assertEquals(listOf(CommandAction.SendLocation), result)
     }
+
+    @Test
+    fun `evaluateDetailed distinguishes TOO_LONG, MATCHED, DISABLED_SKIP, and UNMATCHED`() {
+        val longResult = SmsCommandProcessor.evaluateDetailed("123456789012345678901", allEnabledSettings)
+        assertEquals(SmsMatchStatus.TOO_LONG, longResult.status)
+
+        val matchedResult = SmsCommandProcessor.evaluateDetailed("sms#find_phone", allEnabledSettings)
+        assertEquals(SmsMatchStatus.MATCHED, matchedResult.status)
+        assertEquals(listOf("Find Phone Location", "Lock Screen Wallpaper"), matchedResult.matchedFeatures)
+
+        val disabledResult = SmsCommandProcessor.evaluateDetailed("sms#silent", AppSettings())
+        assertEquals(SmsMatchStatus.DISABLED_SKIP, disabledResult.status)
+        assertEquals(listOf("Silent Mode"), disabledResult.skippedDisabledFeatures)
+
+        val unmatchedResult = SmsCommandProcessor.evaluateDetailed("where r u", allEnabledSettings)
+        assertEquals(SmsMatchStatus.UNMATCHED, unmatchedResult.status)
+        assertTrue(unmatchedResult.actions.isEmpty())
+    }
 }

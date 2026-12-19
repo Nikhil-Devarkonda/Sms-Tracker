@@ -232,7 +232,7 @@ private fun SetWallpaperScreenPreview() {
     SmsTrackerTheme(darkTheme = true) {
         SetWallpaperScreenContent(
             uiState = WallpaperUiState(
-                message = "This mobile is lost by\nowner\nPlease call\n{}\n to return it"
+                message = "This phone is lost.\nPlease call <your number>\nto return it."
             ),
             onMessageChange = {},
             onPreview = {},

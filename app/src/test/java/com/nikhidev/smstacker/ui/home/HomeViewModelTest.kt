@@ -1,7 +1,10 @@
 package com.nikhidev.smstacker.ui.home
 
 import app.cash.turbine.test
+import com.nikhidev.smstacker.data.FakeActivityLogRepository
 import com.nikhidev.smstacker.data.FakeSettingsRepository
+import com.nikhidev.smstacker.data.LogCategory
+import com.nikhidev.smstacker.data.LogEventTypes
 import com.nikhidev.smstacker.data.SimGuardSettings
 import com.nikhidev.smstacker.data.SimTriggerCondition
 import com.nikhidev.smstacker.data.SoundMode
@@ -116,8 +119,9 @@ class HomeViewModelTest {
     @Test
     fun `sim guard settings and alarm active state update correctly`() = runTest {
         val repo = FakeSettingsRepository(tempWallpaperFile)
+        val logRepo = FakeActivityLogRepository()
         val alarmFlow = MutableStateFlow(false)
-        val viewModel = HomeViewModel(repo, alarmFlow)
+        val viewModel = HomeViewModel(repo, logRepo, alarmFlow)
 
         viewModel.uiState.test {
             awaitItem()
@@ -156,11 +160,39 @@ class HomeViewModelTest {
     @Test
     fun `stopSimAlarm emits unlock message when stopAction returns false`() = runTest {
         val repo = FakeSettingsRepository(tempWallpaperFile)
-        val viewModel = HomeViewModel(repo, MutableStateFlow(true))
+        val viewModel = HomeViewModel(repo, isSimAlarmActiveFlow = MutableStateFlow(true))
 
         viewModel.events.test {
             viewModel.stopSimAlarm { false }
             assertEquals(HomeEvent.ShowMessage("Unlock phone to stop alarm"), awaitItem())
         }
+    }
+
+    @Test
+    fun `logs settings toggles and saved command changes with old and new values`() = runTest {
+        val repo = FakeSettingsRepository(tempWallpaperFile)
+        val logRepo = FakeActivityLogRepository()
+        val viewModel = HomeViewModel(repo, logRepo)
+
+        viewModel.setSoundEnabled(SoundMode.SILENT, true)
+        viewModel.updateSoundCommand(SoundMode.SILENT, "#quiet")
+        viewModel.updateFindPhoneCommand("#locate")
+        viewModel.setTrustedContactNumber("+919000011223")
+        advanceUntilIdle()
+
+        val logs = logRepo.snapshot
+        assertTrue(logs.all { it.category == LogCategory.SETTINGS })
+
+        val toggleLog = logs.first { it.eventType == LogEventTypes.SETTING_TOGGLED }
+        assertEquals("Disabled", toggleLog.oldValue)
+        assertEquals("Enabled", toggleLog.newValue)
+
+        val findLog = logs.first { it.title == "Find Phone Command Saved" }
+        assertEquals("sms#find_phone", findLog.oldValue)
+        assertEquals("#locate", findLog.newValue)
+
+        val contactLog = logs.first { it.eventType == LogEventTypes.TRUSTED_CONTACT_SAVED }
+        assertEquals("Not set", contactLog.oldValue)
+        assertEquals("+919000011223", contactLog.newValue)
     }
 }

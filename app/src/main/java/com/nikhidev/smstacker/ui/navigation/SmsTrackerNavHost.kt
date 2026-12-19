@@ -11,9 +11,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nikhidev.smstacker.data.DataStoreSettingsRepository
+import com.nikhidev.smstacker.data.SqliteActivityLogRepository
 import com.nikhidev.smstacker.ui.about.AboutScreen
 import com.nikhidev.smstacker.ui.home.HomeScreen
 import com.nikhidev.smstacker.ui.home.HomeViewModel
+import com.nikhidev.smstacker.ui.logs.LogsScreen
+import com.nikhidev.smstacker.ui.logs.LogsViewModel
 import com.nikhidev.smstacker.ui.splash.SplashScreen
 import com.nikhidev.smstacker.ui.wallpaper.SetWallpaperScreen
 import com.nikhidev.smstacker.ui.wallpaper.WallpaperPreviewScreen
@@ -28,16 +31,22 @@ object Routes {
     const val SET_WALLPAPER = "set_wallpaper"
     const val WALLPAPER_PREVIEW = "wallpaper_preview?message={message}"
     const val ABOUT = "about"
+    const val LOGS = "logs"
 
     fun wallpaperPreview(message: String): String =
         "wallpaper_preview?message=${Uri.encode(message)}"
 }
 
 @Composable
-fun SmsTrackerNavHost() {
+fun SmsTrackerNavHost(
+    repository: DataStoreSettingsRepository? = null,
+    isDarkTheme: Boolean = false,
+    onToggleTheme: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val context = LocalContext.current.applicationContext
-    val repository = remember { DataStoreSettingsRepository(context) }
+    val settingsRepository = remember(repository) { repository ?: DataStoreSettingsRepository(context) }
+    val logRepository = remember { SqliteActivityLogRepository.getInstance(context) }
 
     NavHost(
         navController = navController,
@@ -55,18 +64,21 @@ fun SmsTrackerNavHost() {
 
         composable(Routes.HOME) {
             val homeViewModel: HomeViewModel = viewModel(
-                factory = HomeViewModel.Factory(repository)
+                factory = HomeViewModel.Factory(settingsRepository, logRepository)
             )
             HomeScreen(
                 viewModel = homeViewModel,
                 onNavigateToSetWallpaper = { navController.navigate(Routes.SET_WALLPAPER) },
-                onNavigateToAbout = { navController.navigate(Routes.ABOUT) }
+                onNavigateToAbout = { navController.navigate(Routes.ABOUT) },
+                onNavigateToLogs = { navController.navigate(Routes.LOGS) },
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme
             )
         }
 
         composable(Routes.SET_WALLPAPER) {
             val wallpaperViewModel: WallpaperViewModel = viewModel(
-                factory = WallpaperViewModel.Factory(repository) { msg, file ->
+                factory = WallpaperViewModel.Factory(settingsRepository, logRepository) { msg, file ->
                     withContext(Dispatchers.IO) {
                         WallpaperGenerator.generateAndSave(context, msg, file)
                     }
@@ -97,6 +109,18 @@ fun SmsTrackerNavHost() {
 
         composable(Routes.ABOUT) {
             AboutScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.LOGS) {
+            val logsViewModel: LogsViewModel = viewModel(
+                factory = LogsViewModel.Factory(logRepository)
+            )
+            LogsScreen(
+                viewModel = logsViewModel,
+                onBack = { navController.popBackStack() },
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme
+            )
         }
     }
 }

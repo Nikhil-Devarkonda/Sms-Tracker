@@ -54,7 +54,8 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
                     ?: emptySet(),
                 lastTamperLog = prefs[KEY_LAST_TAMPER_LOG] ?: "",
                 simBaselineStates = decodeBaselineStates(prefs[KEY_SIM_BASELINE_STATES] ?: "")
-            )
+            ),
+            darkMode = prefs[KEY_DARK_MODE]
         )
     }
 
@@ -137,6 +138,10 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
         context.dataStore.edit { it[KEY_SIM_BASELINE_STATES] = encodeBaselineStates(states) }
     }
 
+    override suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_DARK_MODE] = enabled }
+    }
+
     override fun getWallpaperFile(): File = File(context.filesDir, WALLPAPER_FILE_NAME)
 
     companion object {
@@ -162,6 +167,7 @@ class DataStoreSettingsRepository(private val context: Context) : SettingsReposi
         private val KEY_TRUSTED_SIM_SUBSCRIPTION_IDS = stringSetPreferencesKey("trusted_sim_subscription_ids")
         private val KEY_LAST_TAMPER_LOG = stringPreferencesKey("last_tamper_log")
         private val KEY_SIM_BASELINE_STATES = stringPreferencesKey("sim_baseline_states")
+        private val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
 
         internal fun encodeBaselineStates(states: Map<Int, Int>): String =
             states.entries

@@ -138,6 +138,14 @@ fun AboutScreen(onBack: () -> Unit) {
                     dotColor = GuardianTeal,
                     text = "Update Lock Screen wallpaper with an owner recovery message."
                 )
+                CapabilityBullet(
+                    dotColor = GuardianAmber,
+                    text = "Detect physical SIM removal with a loud alarm, flashlight strobe, and optional SIM-swap SMS alert."
+                )
+                CapabilityBullet(
+                    dotColor = GuardianEmerald,
+                    text = "Review all settings changes, matched command SMS, triggers, and SIM Guard events in Activity Logs."
+                )
             }
 
             GuardianAboutCard {

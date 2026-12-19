@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen 6 Preview — Activity Logs (Guardian)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .phone-dark {
+      --app-bg: #0F172A;
+      --app-surface: #1E293B;
+      --app-surface-2: #273549;
+      --app-border: #334155;
+      --app-text: #F8FAFC;
+      --app-text-sec: #94A3B8;
+      --app-primary: #14B8A6;
+      --app-on-primary: #042F2E;
+      --app-blue: #38BDF8;
+      --app-amber: #F59E0B;
+      --app-emerald: #10B981;
+      --app-rose: #F43F5E;
+      --app-purple: #A78BFA;
+      --app-rail: #334155;
+      --app-code-bg: #0B1120;
+    }
+    .phone-light {
+      --app-bg: #F1F5F9;
+      --app-surface: #FFFFFF;
+      --app-surface-2: #F8FAFC;
+      --app-border: #CBD5E1;
+      --app-text: #0F172A;
+      --app-text-sec: #475569;
+      --app-primary: #0D9488;
+      --app-on-primary: #FFFFFF;
+      --app-blue: #0284C7;
+      --app-amber: #D97706;
+      --app-emerald: #059669;
+      --app-rose: #E11D48;
+      --app-purple: #7C3AED;
+      --app-rail: #CBD5E1;
+      --app-code-bg: #F1F5F9;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .phone-scroll::-webkit-scrollbar { width: 4px; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+    .expand-body {
+      animation: fadeSlide 0.16s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased min-h-screen p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto space-y-5">
+    <!-- Control Bar -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base font-semibold">Screen 6 Preview: Activity Logs · Guardian Aesthetic</h1>
+        <p class="text-xs text-slate-400">Spec 005 · SQLite-backed (5,000 rows / 90 days) · Search, filter, tap any card to expand full details</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="inline-flex rounded-lg border border-slate-700 p-0.5 bg-slate-950">
+          <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1.5 rounded-md font-medium transition">Dark Mode</button>
+          <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1.5 rounded-md font-medium transition">Light Mode</button>
+        </div>
+        <select id="preset-select" onchange="applyPreset(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-100">
+          <option value="rich">Preset: Rich Timeline (All Events)</option>
+          <option value="empty">Preset: Empty (No Logs Yet)</option>
+        </select>
+        <button onclick="expandFirstToggle()" class="px-3 py-1.5 rounded-lg border border-teal-500/40 bg-teal-950/50 text-teal-200 font-medium hover:bg-teal-900/50 transition">
+          Expand / Collapse All
+        </button>
+      </div>
+    </div>
+
+    <!-- Phone Mockup -->
+    <div class="flex justify-center">
+      <div id="phone" class="phone-dark relative w-full max-w-[390px] h-[820px] rounded-[36px] border-4 border-slate-700 overflow-hidden flex flex-col transition-colors duration-200 shadow-2xl" style="background: var(--app-bg); color: var(--app-text);">
+        <!-- Status Bar -->
+        <div class="px-6 pt-3 pb-2 flex items-center justify-between text-xs font-mono shrink-0" style="background: var(--app-surface);">
+          <span>15:25</span>
+          <div class="flex items-center gap-2 text-[11px]" style="color: var(--app-text-sec);">
+            <span>5G</span>
+            <span>94%</span>
+          </div>
+        </div>
+
+        <!-- TopAppBar -->
+        <div class="px-3 py-2.5 flex items-center justify-between border-b shrink-0" style="border-color: var(--app-border); background: var(--app-surface);">
+          <div class="flex items-center gap-2">
+            <a href="screen2_home_preview.html" title="Back to Home" class="p-2 rounded-full hover:opacity-75 transition" style="color: var(--app-text);">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </a>
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background: rgba(20, 184, 166, 0.16); color: var(--app-primary);">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H4V5h16v14z"/><path d="M19.41 10.42L17.99 9l-3.17 3.17-1.41-1.42L12 12.16 14.82 15zM5 7h5v2H5zm0 4h5v2H5zm0 4h5v2H5z"/></svg>
+              </div>
+              <div>
+                <div class="text-sm font-bold leading-tight">Activity Logs</div>
+                <div class="text-[10px] tracking-wider uppercase font-semibold" style="color: var(--app-primary);">Guardian Audit</div>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5">
+            <button type="button" id="appbar-theme-toggle" onclick="toggleTheme()" title="Switch Dark / Light Mode" class="p-2 rounded-full hover:opacity-80 transition" style="color: var(--app-text-sec);">
+              <svg id="appbar-theme-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button id="btn-clear" onclick="openClearModal()" title="Clear All Logs" class="p-2 rounded-full hover:opacity-80 transition disabled:opacity-30" style="color: var(--app-rose);">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sticky Filter Header -->
+        <div class="px-3.5 pt-3 pb-2.5 space-y-2.5 border-b shrink-0" style="border-color: var(--app-border); background: var(--app-bg);">
+          <!-- KPI Summary Strip -->
+          <div class="grid grid-cols-4 gap-2">
+            <div class="rounded-xl p-2 border text-center" style="background: var(--app-surface); border-color: var(--app-border);">
+              <div id="kpi-total" class="text-base font-bold leading-tight">0</div>
+              <div class="text-[10px] font-medium" style="color: var(--app-text-sec);">Total</div>
+            </div>
+            <div class="rounded-xl p-2 border text-center" style="background: var(--app-surface); border-color: var(--app-border);">
+              <div id="kpi-triggers" class="text-base font-bold leading-tight" style="color: var(--app-primary);">0</div>
+              <div class="text-[10px] font-medium" style="color: var(--app-text-sec);">Triggers</div>
+            </div>
+            <div class="rounded-xl p-2 border text-center" style="background: var(--app-surface); border-color: var(--app-border);">
+              <div id="kpi-sms" class="text-base font-bold leading-tight" style="color: var(--app-blue);">0</div>
+              <div class="text-[10px] font-medium" style="color: var(--app-text-sec);">SMS</div>
+            </div>
+            <div class="rounded-xl p-2 border text-center" style="background: var(--app-surface); border-color: var(--app-border);">
+              <div id="kpi-alerts" class="text-base font-bold leading-tight" style="color: var(--app-rose);">0</div>
+              <div class="text-[10px] font-medium" style="color: var(--app-text-sec);">Alerts</div>
+            </div>
+          </div>
+
+          <!-- Search Bar -->
+          <div class="relative flex items-center">
+            <svg class="w-4 h-4 absolute left-3 pointer-events-none" style="color: var(--app-text-sec);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="search-input" type="text" oninput="onSearchInput(this.value)" placeholder="Search logs, sender, command..."
+              class="w-full rounded-xl pl-9 pr-8 py-2 text-xs border outline-none transition"
+              style="background: var(--app-surface); border-color: var(--app-border); color: var(--app-text);" />
+            <button id="search-clear" onclick="clearSearch()" class="hidden absolute right-2.5 text-xs p-0.5 rounded-full" style="color: var(--app-text-sec);">✕</button>
+          </div>
+
+          <!-- Category Filter Chips -->
+          <div id="category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+          <!-- Severity Filter Pills -->
+          <div class="flex items-center justify-between gap-2">
+            <div id="severity-chips" class="flex items-center gap-1.5"></div>
+            <span id="showing-count" class="text-[10px] font-medium shrink-0" style="color: var(--app-text-sec);"></span>
+          </div>
+        </div>
+
+        <!-- Scrollable Timeline Body -->
+        <div id="timeline-scroll" class="flex-1 overflow-y-auto phone-scroll px-3.5 py-3 space-y-4"></div>
+
+        <!-- Bottom Retention Note -->
+        <div class="px-4 py-2 border-t text-[10px] text-center shrink-0" style="border-color: var(--app-border); background: var(--app-surface); color: var(--app-text-sec);">
+          On-device SQLite log · 5,000 events / 90 days · Only matched command SMS logged
+        </div>
+
+        <!-- Clear All Confirmation Modal -->
+        <div id="clear-modal" class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-5 z-20">
+          <div class="w-full rounded-2xl border p-5 space-y-4 shadow-2xl" style="background: var(--app-surface); border-color: var(--app-border);">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: rgba(244, 63, 94, 0.16); color: var(--app-rose);">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              </div>
+              <div class="space-y-1">
+                <div class="text-sm font-bold">Clear all activity logs?</div>
+                <p id="clear-modal-text" class="text-xs leading-relaxed" style="color: var(--app-text-sec);"></p>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button onclick="closeClearModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--app-border); color: var(--app-text);">Cancel</button>
+              <button onclick="confirmClearAll()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white" style="background: #E11D48;">Delete All</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_LOGS = [
+      // TODAY
+      {
+        id: 16,
+        dateGroup: "Today",
+        time: "15:18:42",
+        fullTs: "2026-12-19 15:18:42.318",
+        category: "TRIGGER",
+        severity: "INFO",
+        eventType: "ALARM_STOPPED",
+        title: "SIM Alarm Stopped",
+        summary: "Stopped from in-app banner after device unlocked",
+        triggerSource: "USER_IN_APP",
+        outcome: "SUCCESS",
+        deviceContext: "Unlocked · Alarm Stream Restored · Torch Off",
+        metadata: { "Duration": "1m 18s", "Stop Source": "HomeScreen Banner", "Volume Snap-backs": "1 logged" }
+      },
+      {
+        id: 15,
+        dateGroup: "Today",
+        time: "15:17:55",
+        fullTs: "2026-12-19 15:17:55.041",
+        category: "TRIGGER",
+        severity: "WARNING",
+        eventType: "ALARM_STOP_BLOCKED",
+        title: "Stop Alarm Blocked",
+        summary: "Notification Stop tapped while phone was still locked",
+        triggerSource: "NOTIFICATION",
+        outcome: "BLOCKED_LOCKED",
+        deviceContext: "Locked · Alarm Kept Ringing",
+        metadata: { "Reason": "Keyguard locked", "Action": "Ignored stop request" }
+      },
+      {
+        id: 14,
+        dateGroup: "Today",
+        time: "15:17:39",
+        fullTs: "2026-12-19 15:17:39.612",
+        category: "TRIGGER",
+        severity: "WARNING",
+        eventType: "ALARM_VOLUME_SNAPBACK",
+        title: "Volume Lowering Blocked",
+        summary: "Forced alarm volume back to max (logged once per session)",
+        triggerSource: "SYSTEM",
+        outcome: "SUCCESS",
+        deviceContext: "Locked · STREAM_ALARM → 7/7",
+        metadata: { "Policy": "Once per alarm session", "DND Access": "Granted", "STREAM_RING": "15/15" }
+      },
+      {
+        id: 13,
+        dateGroup: "Today",
+        time: "15:17:24",
+        fullTs: "2026-12-19 15:17:24.889",
+        category: "TRIGGER",
+        severity: "ALERT",
+        eventType: "ALARM_STARTED",
+        title: "SIM Removal Alarm Started",
+        summary: "Playing \"Siren Extreme\" at max volume · Flashlight strobe ON",
+        triggerSource: "SIM_REMOVAL",
+        outcome: "SUCCESS",
+        deviceContext: "Locked · Torch Strobe 300ms · Ongoing Notification",
+        metadata: { "Alarm Sound": "Siren Extreme", "Flashlight": "Enabled", "Notification": "Posted (ID 4004)" }
+      },
+      {
+        id: 12,
+        dateGroup: "Today",
+        time: "15:17:24",
+        fullTs: "2026-12-19 15:17:24.410",
+        category: "SIM_GUARD",
+        severity: "ALERT",
+        eventType: "SIM_REMOVED_CONFIRMED",
+        title: "SIM Card Removed (Slot 1)",
+        summary: "Confirmed after 3s debounce · Lock wallpaper applied",
+        triggerSource: "SIM_REMOVAL",
+        outcome: "SUCCESS",
+        deviceContext: "Locked · Airplane Off · Slot 0 ABSENT",
+        metadata: { "Slot": "Slot 1 (index 0)", "Wallpaper": "lock_wallpaper.jpg applied", "Location": "28.6139, 77.2090", "Trigger Mode": "LOCKED_ONLY" }
+      },
+      {
+        id: 11,
+        dateGroup: "Today",
+        time: "14:52:09",
+        fullTs: "2026-12-19 14:52:09.122",
+        category: "SETTINGS",
+        severity: "INFO",
+        eventType: "COMMAND_SAVED",
+        title: "Find Phone Command Saved",
+        summary: "sms#find_phone → locate#99",
+        triggerSource: "USER_IN_APP",
+        oldValue: "sms#find_phone",
+        newValue: "locate#99",
+        outcome: "SUCCESS",
+        deviceContext: "Explicit Save button",
+        metadata: { "Field": "Find Phone Command", "Length": "9 chars (max 20)" }
+      },
+      {
+        id: 10,
+        dateGroup: "Today",
+        time: "14:10:03",
+        fullTs: "2026-12-19 14:10:03.504",
+        category: "SMS_OUT",
+        severity: "INFO",
+        eventType: "SMS_SENT",
+        title: "Location SMS Reply Sent",
+        summary: "To +91 98765 43210 · Google Maps link delivered",
+        triggerSource: "SMS",
+        phoneNumber: "+91 98765 43210",
+        messageText: "https://www.google.com/maps/search/?api=1&query=28.6139,77.2090",
+        outcome: "SENT",
+        deviceContext: "Provider: network · Accuracy ~18m",
+        metadata: { "Feature": "Find Phone Location", "Latitude": "28.6139", "Longitude": "77.2090" }
+      },
+      {
+        id: 9,
+        dateGroup: "Today",
+        time: "14:10:01",
+        fullTs: "2026-12-19 14:10:01.209",
+        category: "TRIGGER",
+        severity: "INFO",
+        eventType: "ACTION_FIND_PHONE",
+        title: "Find Phone Triggered",
+        summary: "SMS command ran Location + Lock Screen Wallpaper",
+        triggerSource: "SMS",
+        phoneNumber: "+91 98765 43210",
+        outcome: "SUCCESS",
+        deviceContext: "Locked · Both sub-features enabled",
+        metadata: { "Actions": "SendLocation, SetLockWallpaper", "Wallpaper": "Applied (FLAG_LOCK)" }
+      },
+      {
+        id: 8,
+        dateGroup: "Today",
+        time: "14:10:00",
+        fullTs: "2026-12-19 14:10:00.880",
+        category: "SMS_IN",
+        severity: "INFO",
+        eventType: "SMS_RECEIVED_MATCHED",
+        title: "SMS Command Matched",
+        summary: "+91 98765 43210 · \"sms#find_phone\" (14 chars)",
+        triggerSource: "SMS",
+        phoneNumber: "+91 98765 43210",
+        messageText: "sms#find_phone",
+        outcome: "MATCHED",
+        deviceContext: "Exact case-sensitive match",
+        metadata: { "Length": "14 / 20 chars", "Matched": "Find Phone", "SMSC": "+919820000000" }
+      },
+
+      // YESTERDAY
+      {
+        id: 7,
+        dateGroup: "Yesterday",
+        time: "21:44:17",
+        fullTs: "2026-12-18 21:44:17.302",
+        category: "SMS_OUT",
+        severity: "ALERT",
+        eventType: "SIM_SWAP_SMS_SENT",
+        title: "SIM-Swap Alert SMS Sent",
+        summary: "To +91 90000 11223 · Untrusted SIM inserted alert",
+        triggerSource: "SIM_SWAP",
+        phoneNumber: "+91 90000 11223",
+        messageText: "Sms-Tracker Alert: An untrusted SIM card was inserted into your phone. https://www.google.com/maps/search/?api=1&query=28.6139,77.2090",
+        outcome: "SENT",
+        deviceContext: "Trusted Contact Alert",
+        metadata: { "Trusted Sub IDs": "1", "Active Sub IDs": "4", "Location Source": "Last known GPS" }
+      },
+      {
+        id: 6,
+        dateGroup: "Yesterday",
+        time: "21:44:16",
+        fullTs: "2026-12-18 21:44:16.950",
+        category: "SIM_GUARD",
+        severity: "ALERT",
+        eventType: "SIM_SWAP_DETECTED",
+        title: "Untrusted SIM Detected",
+        summary: "Active Sub #4 is not in trusted SIM list (#1)",
+        triggerSource: "SIM_SWAP",
+        outcome: "ALERT_TRIGGERED",
+        deviceContext: "Slot 0 transitioned → SIM_STATE_READY",
+        metadata: { "Trusted Sub IDs": "[1]", "Detected Sub IDs": "[4]" }
+      },
+      {
+        id: 5,
+        dateGroup: "Yesterday",
+        time: "18:05:31",
+        fullTs: "2026-12-18 18:05:31.711",
+        category: "SIM_GUARD",
+        severity: "WARNING",
+        eventType: "SIM_REMOVAL_SUPPRESSED",
+        title: "SIM Removal Suppressed",
+        summary: "Brief tray bump returned to READY within 3s debounce",
+        triggerSource: "SIM_REMOVAL",
+        outcome: "SUPPRESSED_DEBOUNCE",
+        deviceContext: "Slot 0 · Airplane Off · Locked",
+        metadata: { "Initial State": "SIM_STATE_ABSENT", "After 3s": "SIM_STATE_READY" }
+      },
+      {
+        id: 4,
+        dateGroup: "Yesterday",
+        time: "11:22:08",
+        fullTs: "2026-12-18 11:22:08.114",
+        category: "SMS_IN",
+        severity: "WARNING",
+        eventType: "SMS_RECEIVED_SKIPPED",
+        title: "SMS Command Skipped (Disabled)",
+        summary: "+91 98111 22334 · \"sms#silent\" matched but toggle is OFF",
+        triggerSource: "SMS",
+        phoneNumber: "+91 98111 22334",
+        messageText: "sms#silent",
+        outcome: "SKIPPED_DISABLED",
+        deviceContext: "Silent Mode toggle is disabled",
+        metadata: { "Length": "10 / 20 chars", "Matched Feature": "Silent Mode" }
+      },
+
+      // OLDER
+      {
+        id: 2,
+        dateGroup: "Dec 17, 2026",
+        time: "19:30:12",
+        fullTs: "2026-12-17 19:30:12.441",
+        category: "SETTINGS",
+        severity: "INFO",
+        eventType: "SETTING_TOGGLED",
+        title: "SIM Guard Enabled",
+        summary: "Off → On · Baseline saved for Slot 1 (READY)",
+        triggerSource: "USER_IN_APP",
+        oldValue: "Disabled",
+        newValue: "Enabled",
+        outcome: "SUCCESS",
+        deviceContext: "Trigger: LOCKED_ONLY · Trusted Sub #1",
+        metadata: { "Permissions": "READ_PHONE_STATE, POST_NOTIFICATIONS, DND" }
+      },
+      {
+        id: 1,
+        dateGroup: "Dec 17, 2026",
+        time: "19:28:04",
+        fullTs: "2026-12-17 19:28:04.220",
+        category: "SETTINGS",
+        severity: "INFO",
+        eventType: "WALLPAPER_SAVED",
+        title: "Lock Screen Wallpaper Updated",
+        summary: "Custom lost-phone message rendered to lock_wallpaper.jpg",
+        triggerSource: "USER_IN_APP",
+        messageText: "This phone is lost. Please call +91 90000 11223 to return it.",
+        outcome: "SUCCESS",
+        deviceContext: "Wallpaper Generator",
+        metadata: { "File": "filesDir/lock_wallpaper.jpg" }
+      }
+    ];
+
+    const CATEGORIES = [
+      { key: "ALL", label: "All" },
+      { key: "TRIGGER", label: "Triggers" },
+      { key: "SIM_GUARD", label: "SIM Guard" },
+      { key: "SMS_IN", label: "SMS In" },
+      { key: "SMS_OUT", label: "SMS Out" },
+      { key: "SETTINGS", label: "Settings" }
+    ];
+
+    const SEVERITIES = [
+      { key: "ALL", label: "All" },
+      { key: "ALERT", label: "Alert" },
+      { key: "WARNING", label: "Warn" },
+      { key: "INFO", label: "Info" }
+    ];
+
+    let logs = [...SAMPLE_LOGS];
+    let selectedCategory = "ALL";
+    let selectedSeverity = "ALL";
+    let searchQuery = "";
+    let expandedIds = new Set([12, 8]); // Expand two rich examples initially
+
+    let currentTheme = "dark";
+    function toggleTheme() {
+      setTheme(currentTheme === "dark" ? "light" : "dark");
+    }
+
+    function setTheme(mode) {
+      currentTheme = mode;
+      const phone = document.getElementById("phone");
+      phone.classList.toggle("phone-dark", mode === "dark");
+      phone.classList.toggle("phone-light", mode === "light");
+      document.getElementById("btn-dark").className =
+        mode === "dark" ? "px-3 py-1.5 rounded-md font-medium bg-teal-500 text-slate-950" : "px-3 py-1.5 rounded-md font-medium text-slate-400";
+      document.getElementById("btn-light").className =
+        mode === "light" ? "px-3 py-1.5 rounded-md font-medium bg-teal-500 text-slate-950" : "px-3 py-1.5 rounded-md font-medium text-slate-400";
+      const icon = document.getElementById("appbar-theme-icon");
+      if (icon) {
+        icon.innerHTML = mode === "dark"
+          ? '<circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+          : '<path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>';
+      }
+    }
+
+    function applyPreset(preset) {
+      if (preset === "empty") {
+        logs = [];
+        expandedIds.clear();
+      } else {
+        logs = [...SAMPLE_LOGS];
+        expandedIds = new Set([12, 8]);
+      }
+      selectedCategory = "ALL";
+      selectedSeverity = "ALL";
+      searchQuery = "";
+      document.getElementById("search-input").value = "";
+      document.getElementById("search-clear").classList.add("hidden");
+      render();
+    }
+
+    function expandFirstToggle() {
+      const filtered = getFilteredLogs();
+      if (expandedIds.size > 0) {
+        expandedIds.clear();
+      } else {
+        filtered.forEach(e => expandedIds.add(e.id));
+      }
+      renderTimeline();
+    }
+
+    function onSearchInput(val) {
+      searchQuery = val.trim().toLowerCase();
+      document.getElementById("search-clear").classList.toggle("hidden", !val);
+      renderTimeline();
+    }
+
+    function clearSearch() {
+      searchQuery = "";
+      document.getElementById("search-input").value = "";
+      document.getElementById("search-clear").classList.add("hidden");
+      renderTimeline();
+    }
+
+    function resetFilters() {
+      selectedCategory = "ALL";
+      selectedSeverity = "ALL";
+      clearSearch();
+      render();
+    }
+
+    function setCategory(key) {
+      selectedCategory = key;
+      renderChips();
+      renderTimeline();
+    }
+
+    function setSeverity(key) {
+      selectedSeverity = key;
+      renderChips();
+      renderTimeline();
+    }
+
+    function toggleExpand(id) {
+      if (expandedIds.has(id)) expandedIds.delete(id);
+      else expandedIds.add(id);
+      renderTimeline();
+    }
+
+    function openClearModal() {
+      if (logs.length === 0) return;
+      document.getElementById("clear-modal-text").textContent =
+        `This will permanently delete all ${logs.length} stored log entries from this device. This action cannot be undone.`;
+      document.getElementById("clear-modal").classList.remove("hidden");
+    }
+
+    function closeClearModal() {
+      document.getElementById("clear-modal").classList.add("hidden");
+    }
+
+    function confirmClearAll() {
+      logs = [];
+      expandedIds.clear();
+      closeClearModal();
+      document.getElementById("preset-select").value = "empty";
+      render();
+    }
+
+    function getFilteredLogs() {
+      return logs.filter(item => {
+        if (selectedCategory !== "ALL" && item.category !== selectedCategory) return false;
+        if (selectedSeverity !== "ALL" && item.severity !== selectedSeverity) return false;
+        if (!searchQuery) return true;
+        const haystack = [
+          item.title, item.summary, item.phoneNumber, item.messageText,
+          item.oldValue, item.newValue, item.triggerSource, item.outcome,
+          item.deviceContext, item.eventType
+        ].filter(Boolean).join(" ").toLowerCase();
+        return haystack.includes(searchQuery);
+      });
+    }
+
+    function catStyle(cat) {
+      switch (cat) {
+        case "TRIGGER": return { color: "var(--app-primary)", bg: "rgba(20,184,166,0.16)", label: "Trigger" };
+        case "SIM_GUARD": return { color: "var(--app-rose)", bg: "rgba(244,63,94,0.16)", label: "SIM Guard" };
+        case "SMS_IN": return { color: "var(--app-blue)", bg: "rgba(56,189,248,0.16)", label: "SMS In" };
+        case "SMS_OUT": return { color: "var(--app-emerald)", bg: "rgba(16,185,129,0.16)", label: "SMS Out" };
+        case "SETTINGS": return { color: "var(--app-purple)", bg: "rgba(167,139,250,0.16)", label: "Settings" };
+        default: return { color: "var(--app-text-sec)", bg: "rgba(148,163,184,0.16)", label: cat };
+      }
+    }
+
+    function sevStyle(sev) {
+      switch (sev) {
+        case "ALERT": return { color: "var(--app-rose)", bg: "rgba(244,63,94,0.16)", label: "ALERT" };
+        case "WARNING": return { color: "var(--app-amber)", bg: "rgba(245,158,11,0.16)", label: "WARN" };
+        default: return { color: "var(--app-blue)", bg: "rgba(56,189,248,0.14)", label: "INFO" };
+      }
+    }
+
+    function catIcon(cat) {
+      switch (cat) {
+        case "TRIGGER":
+          return `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`;
+        case "SIM_GUARD":
+          return `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+        case "SMS_IN":
+          return `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h4m-7 6l-1 1V5a2 2 0 012-2h14a2 2 0 012 2v11a2 2 0 01-2 2H7l-2 2z"/></svg>`;
+        case "SMS_OUT":
+          return `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>`;
+        default:
+          return `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function renderKpis() {
+      document.getElementById("kpi-total").textContent = logs.length;
+      document.getElementById("kpi-triggers").textContent = logs.filter(l => l.category === "TRIGGER").length;
+      document.getElementById("kpi-sms").textContent = logs.filter(l => l.category === "SMS_IN" || l.category === "SMS_OUT").length;
+      document.getElementById("kpi-alerts").textContent = logs.filter(l => l.severity === "ALERT").length;
+      document.getElementById("btn-clear").disabled = logs.length === 0;
+    }
+
+    function renderChips() {
+      document.getElementById("category-chips").innerHTML = CATEGORIES.map(c => {
+        const active = selectedCategory === c.key;
+        return `<button onclick="setCategory('${c.key}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap transition"
+          style="${active
+            ? "background: var(--app-primary); color: var(--app-on-primary); border-color: var(--app-primary);"
+            : "background: var(--app-surface); color: var(--app-text-sec); border-color: var(--app-border);"}">${c.label}</button>`;
+      }).join("");
+
+      document.getElementById("severity-chips").innerHTML = SEVERITIES.map(s => {
+        const active = selectedSeverity === s.key;
+        return `<button onclick="setSeverity('${s.key}')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition"
+          style="${active
+            ? "background: var(--app-surface-2); color: var(--app-text); border-color: var(--app-primary);"
+            : "background: transparent; color: var(--app-text-sec); border-color: var(--app-border);"}">${s.label}</button>`;
+      }).join("");
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById("timeline-scroll");
+      const filtered = getFilteredLogs();
+      document.getElementById("showing-count").textContent =
+        logs.length === 0 ? "" : `${filtered.length} of ${logs.length}`;
+
+      if (logs.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 space-y-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center" style="background: rgba(20,184,166,0.14); color: var(--app-primary);">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="text-sm font-bold">No activity logged yet</div>
+            <p class="text-xs leading-relaxed" style="color: var(--app-text-sec);">
+              Feature toggles, saved commands, matched command SMS, triggers, and SIM Guard events will appear here automatically.
+            </p>
+          </div>`;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 space-y-3">
+            <div class="text-sm font-bold">No matching events</div>
+            <p class="text-xs" style="color: var(--app-text-sec);">Try a different search term or reset your active filters.</p>
+            <button onclick="resetFilters()" class="px-3.5 py-2 rounded-xl text-xs font-semibold border" style="border-color: var(--app-primary); color: var(--app-primary);">
+              Reset Filters
+            </button>
+          </div>`;
+        return;
+      }
+
+      const groups = [];
+      for (const item of filtered) {
+        let g = groups.find(x => x.label === item.dateGroup);
+        if (!g) {
+          g = { label: item.dateGroup, items: [] };
+          groups.push(g);
+        }
+        g.items.push(item);
+      }
+
+      container.innerHTML = groups.map(group => `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--app-text-sec);">${group.label}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--app-surface); color: var(--app-text-sec); border: 1px solid var(--app-border);">${group.items.length}</span>
+          </div>
+          <div class="relative space-y-2.5">
+            <div class="absolute left-[13px] top-3 bottom-3 w-px" style="background: var(--app-rail);"></div>
+            ${group.items.map(renderCard).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderCard(item) {
+      const cat = catStyle(item.category);
+      const sev = sevStyle(item.severity);
+      const expanded = expandedIds.has(item.id);
+      const borderStyle = item.severity === "ALERT"
+        ? "border-color: rgba(244,63,94,0.45);"
+        : "border-color: var(--app-border);";
+
+      const metaRows = item.metadata
+        ? Object.entries(item.metadata).map(([k, v]) => `
+            <div class="flex items-start justify-between gap-2 text-[10px]">
+              <span style="color: var(--app-text-sec);">${escapeHtml(k)}</span>
+              <span class="font-mono text-right break-all">${escapeHtml(v)}</span>
+            </div>`).join("")
+        : "";
+
+      const expandedHtml = expanded ? `
+        <div class="expand-body mt-2.5 pt-2.5 border-t space-y-2" style="border-color: var(--app-border);">
+          ${item.phoneNumber ? `
+            <div class="flex items-center justify-between text-[11px]">
+              <span style="color: var(--app-text-sec);">${item.category === "SMS_OUT" ? "Recipient" : "Sender"}</span>
+              <span class="font-mono font-semibold">${escapeHtml(item.phoneNumber)}</span>
+            </div>` : ""}
+          ${item.messageText ? `
+            <div class="space-y-1">
+              <div class="text-[10px]" style="color: var(--app-text-sec);">${item.category === "SMS_OUT" ? "Message Sent" : item.category === "SETTINGS" ? "Saved Text" : "Message Received"}</div>
+              <div class="rounded-lg p-2 font-mono text-[10px] leading-relaxed break-all border" style="background: var(--app-code-bg); border-color: var(--app-border);">${escapeHtml(item.messageText)}</div>
+            </div>` : ""}
+          ${(item.oldValue || item.newValue) ? `
+            <div class="rounded-lg p-2 border flex items-center gap-2 text-[10px] font-mono flex-wrap" style="background: var(--app-code-bg); border-color: var(--app-border);">
+              <span class="px-1.5 py-0.5 rounded line-through opacity-75" style="background: rgba(244,63,94,0.14); color: var(--app-rose);">${escapeHtml(item.oldValue || "—")}</span>
+              <span style="color: var(--app-text-sec);">→</span>
+              <span class="px-1.5 py-0.5 rounded font-semibold" style="background: rgba(16,185,129,0.16); color: var(--app-emerald);">${escapeHtml(item.newValue || "—")}</span>
+            </div>` : ""}
+          ${item.deviceContext ? `
+            <div class="flex items-start justify-between gap-2 text-[10px]">
+              <span style="color: var(--app-text-sec);">Device State</span>
+              <span class="text-right font-medium">${escapeHtml(item.deviceContext)}</span>
+            </div>` : ""}
+          ${metaRows}
+          <div class="pt-1 flex items-center justify-between text-[9px] font-mono" style="color: var(--app-text-sec);">
+            <span>${escapeHtml(item.eventType)}</span>
+            <span>${escapeHtml(item.fullTs)}</span>
+          </div>
+        </div>` : "";
+
+      return `
+        <div class="relative pl-8">
+          <div class="absolute left-0 top-2.5 w-7 h-7 rounded-full flex items-center justify-center border-2"
+            style="background: ${cat.bg}; color: ${cat.color}; border-color: var(--app-bg);">
+            ${catIcon(item.category)}
+          </div>
+          <div onclick="toggleExpand(${item.id})" class="cursor-pointer rounded-xl border p-2.5 transition hover:opacity-95"
+            style="background: var(--app-surface); ${borderStyle}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold leading-snug">${escapeHtml(item.title)}</span>
+                  <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background: ${sev.bg}; color: ${sev.color};">${sev.label}</span>
+                </div>
+                <p class="text-[11px] mt-0.5 leading-snug" style="color: var(--app-text-sec);">${escapeHtml(item.summary)}</p>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <span class="text-[10px] font-mono" style="color: var(--app-text-sec);">${escapeHtml(item.time)}</span>
+                <svg class="w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}" style="color: var(--app-text-sec);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </div>
+            </div>
+            <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+              <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-md border" style="background: var(--app-surface-2); border-color: var(--app-border); color: var(--app-text-sec);">${cat.label}</span>
+              ${item.triggerSource ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-md" style="background: rgba(20,184,166,0.12); color: var(--app-primary);">${escapeHtml(item.triggerSource)}</span>` : ""}
+              ${item.outcome ? `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded-md" style="background: var(--app-surface-2); color: var(--app-text-sec);">${escapeHtml(item.outcome)}</span>` : ""}
+            </div>
+            ${expandedHtml}
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      renderKpis();
+      renderChips();
+      renderTimeline();
+    }
+
+    setTheme("dark");
+    render();
+  </script>
+</body>
+</html>

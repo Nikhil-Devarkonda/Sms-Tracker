@@ -30,7 +30,7 @@ data class FindPhoneSettings(
     companion object {
         const val DEFAULT_FIND_PHONE_COMMAND = "sms#find_phone"
         const val DEFAULT_WALLPAPER_MESSAGE =
-            "This mobile is lost by\nowner\nPlease call\n{}\n to return it"
+            "This phone is lost.\nPlease call <your number>\nto return it."
     }
 }
 
@@ -60,5 +60,6 @@ data class SimGuardSettings(
 data class AppSettings(
     val soundVibrate: SoundVibrateSettings = SoundVibrateSettings(),
     val findPhone: FindPhoneSettings = FindPhoneSettings(),
-    val simGuard: SimGuardSettings = SimGuardSettings()
+    val simGuard: SimGuardSettings = SimGuardSettings(),
+    val darkMode: Boolean? = null
 )

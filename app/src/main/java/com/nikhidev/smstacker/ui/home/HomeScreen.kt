@@ -37,12 +37,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -115,7 +118,10 @@ import com.nikhidev.smstacker.ui.theme.SmsTrackerTheme
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToSetWallpaper: () -> Unit,
-    onNavigateToAbout: () -> Unit
+    onNavigateToAbout: () -> Unit,
+    onNavigateToLogs: () -> Unit = {},
+    isDarkTheme: Boolean = false,
+    onToggleTheme: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -208,7 +214,11 @@ fun HomeScreen(
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (!nm.isNotificationPolicyAccessGranted) {
             Toast.makeText(context, "Please allow Do Not Disturb access", Toast.LENGTH_SHORT).show()
-            dndSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            runCatching {
+                dndSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            }.onFailure {
+                Toast.makeText(context, "Unable to open Do Not Disturb settings", Toast.LENGTH_SHORT).show()
+            }
             return false
         }
         return true
@@ -351,10 +361,18 @@ fun HomeScreen(
                     putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(raw))
                 }
             }
-            ringtonePickerLauncher.launch(intent)
+            runCatching {
+                ringtonePickerLauncher.launch(intent)
+            }.onFailure {
+                Toast.makeText(context, "No alarm sound picker available", Toast.LENGTH_SHORT).show()
+            }
         },
         onPickCustomAudio = {
-            audioDocumentLauncher.launch(arrayOf("audio/*"))
+            runCatching {
+                audioDocumentLauncher.launch(arrayOf("audio/*"))
+            }.onFailure {
+                Toast.makeText(context, "No file picker available", Toast.LENGTH_SHORT).show()
+            }
         },
         onResetAlarmDefault = {
             viewModel.setSimAlarm(null, SimGuardSettings.DEFAULT_ALARM_NAME)
@@ -373,7 +391,10 @@ fun HomeScreen(
             viewModel.stopSimAlarm { SimAlarmController.stopAlarm(context) }
         },
         onNavigateToSetWallpaper = onNavigateToSetWallpaper,
-        onNavigateToAbout = onNavigateToAbout
+        onNavigateToAbout = onNavigateToAbout,
+        onNavigateToLogs = onNavigateToLogs,
+        isDarkTheme = isDarkTheme,
+        onToggleTheme = onToggleTheme
     )
 }
 
@@ -410,7 +431,10 @@ fun HomeScreenContent(
     onTrustedContactChange: (String) -> Unit = {},
     onStopSimAlarm: () -> Unit = {},
     onNavigateToSetWallpaper: () -> Unit,
-    onNavigateToAbout: () -> Unit
+    onNavigateToAbout: () -> Unit,
+    onNavigateToLogs: () -> Unit = {},
+    isDarkTheme: Boolean = false,
+    onToggleTheme: () -> Unit = {}
 ) {
     val sound = uiState.settings.soundVibrate
     val findPhone = uiState.settings.findPhone
@@ -479,6 +503,25 @@ fun HomeScreenContent(
                 },
                 actions = {
                     IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("theme_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode"
+                        )
+                    }
+                    IconButton(
+                        onClick = onNavigateToLogs,
+                        modifier = Modifier.testTag("logs_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.FactCheck,
+                            contentDescription = "Activity Logs",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(
                         onClick = onNavigateToAbout,
                         modifier = Modifier.testTag("about_button")
                     ) {
@@ -515,19 +558,19 @@ fun HomeScreenContent(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Audio Alerts") },
+                    text = { Text("Audio", maxLines = 1) },
                     modifier = Modifier.testTag("tab_audio_alerts")
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Recovery") },
+                    text = { Text("Recovery", maxLines = 1) },
                     modifier = Modifier.testTag("tab_recovery")
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("SIM Guard") },
+                    text = { Text("SIM Guard", maxLines = 1) },
                     modifier = Modifier.testTag("tab_sim_guard")
                 )
             }
@@ -623,15 +666,13 @@ fun HomeScreenContent(
                                 accentColor = GuardianEmerald
                             )
 
-                            OutlinedTextField(
-                                value = findPhone.command,
-                                onValueChange = onFindPhoneCommandChange,
-                                label = { Text("Trigger SMS Command") },
-                                singleLine = true,
-                                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_find_phone")
+                            DraftSaveField(
+                                savedValue = findPhone.command,
+                                label = "Trigger SMS Command",
+                                inputTag = "input_find_phone",
+                                saveTag = "save_find_phone",
+                                allowEmpty = false,
+                                onSave = onFindPhoneCommandChange
                             )
 
                             SimpleToggleRow(
@@ -694,7 +735,8 @@ fun HomeScreenContent(
                         onResetAlarmDefault = onResetAlarmDefault,
                         onSimFlashlightToggle = onSimFlashlightToggle,
                         onSimSwapSmsToggle = onSimSwapSmsToggle,
-                        onTrustedContactChange = onTrustedContactChange
+                        onTrustedContactChange = onTrustedContactChange,
+                        onNavigateToLogs = onNavigateToLogs
                     )
 
                     HowItWorksCard(
@@ -801,9 +843,10 @@ private fun GuardianStatusHeader(
                                 .background(dotColor, CircleShape)
                         )
                         Text(
-                            text = if (isArmed) "ARMED • Listening for SMS" else "PAUSED • No triggers active",
+                            text = if (isArmed) "ARMED • SMS Active" else "PAUSED • All Off",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                     Text(
@@ -926,15 +969,13 @@ private fun CommandToggleRow(
                     modifier = Modifier.testTag(switchTag)
                 )
             }
-            OutlinedTextField(
-                value = command,
-                onValueChange = onCommandChange,
-                label = { Text("SMS Command") },
-                singleLine = true,
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag(inputTag)
+            DraftSaveField(
+                savedValue = command,
+                label = "SMS Command",
+                inputTag = inputTag,
+                saveTag = "save_${inputTag.removePrefix("input_")}",
+                allowEmpty = false,
+                onSave = onCommandChange
             )
         }
     }
@@ -1120,7 +1161,8 @@ private fun SimGuardCard(
     onResetAlarmDefault: () -> Unit,
     onSimFlashlightToggle: (Boolean) -> Unit,
     onSimSwapSmsToggle: (Boolean) -> Unit,
-    onTrustedContactChange: (String) -> Unit
+    onTrustedContactChange: (String) -> Unit,
+    onNavigateToLogs: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1237,24 +1279,101 @@ private fun SimGuardCard(
                 onCheckedChange = onSimSwapSmsToggle
             )
 
-            OutlinedTextField(
-                value = simGuard.trustedContactNumber,
-                onValueChange = onTrustedContactChange,
-                label = { Text("Trusted Contact Number") },
-                singleLine = true,
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("input_trusted_contact")
+            DraftSaveField(
+                savedValue = simGuard.trustedContactNumber,
+                label = "Trusted Contact Number",
+                inputTag = "input_trusted_contact",
+                saveTag = "save_trusted_contact",
+                allowEmpty = true,
+                onSave = onTrustedContactChange
             )
 
-            if (simGuard.lastTamperLog.isNotBlank()) {
-                Text(
-                    text = "Last Tamper Log: ${simGuard.lastTamperLog}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Last Tamper Event",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = onNavigateToLogs,
+                            modifier = Modifier.testTag("view_all_logs_button")
+                        ) {
+                            Text(
+                                text = "View all in Activity Logs",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    if (simGuard.lastTamperLog.isNotBlank()) {
+                        Text(
+                            text = simGuard.lastTamperLog,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    } else {
+                        Text(
+                            text = "No tamper events recorded yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun DraftSaveField(
+    savedValue: String,
+    label: String,
+    inputTag: String,
+    saveTag: String,
+    allowEmpty: Boolean,
+    onSave: (String) -> Unit
+) {
+    var draft by remember(savedValue) { mutableStateOf(savedValue) }
+    val isDirty = draft != savedValue
+    val isValid = allowEmpty || draft.isNotEmpty()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            label = { Text(label) },
+            singleLine = true,
+            textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+            modifier = Modifier
+                .weight(1f)
+                .testTag(inputTag)
+        )
+        Button(
+            onClick = { onSave(draft) },
+            enabled = isDirty && isValid,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.testTag(saveTag)
+        ) {
+            Text("Save", fontWeight = FontWeight.Bold)
         }
     }
 }

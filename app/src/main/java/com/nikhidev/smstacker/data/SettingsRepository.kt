@@ -21,5 +21,6 @@ interface SettingsRepository {
     suspend fun setTrustedSimSubscriptionIds(ids: Set<Int>)
     suspend fun setLastTamperLog(log: String)
     suspend fun setSimBaselineStates(states: Map<Int, Int>)
+    suspend fun setDarkMode(enabled: Boolean)
     fun getWallpaperFile(): File
 }

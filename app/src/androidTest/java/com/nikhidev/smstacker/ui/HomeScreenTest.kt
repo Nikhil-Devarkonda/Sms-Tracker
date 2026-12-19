@@ -1,10 +1,13 @@
 package com.nikhidev.smstacker.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.nikhidev.smstacker.data.AppSettings
 import com.nikhidev.smstacker.data.SimTriggerCondition
 import com.nikhidev.smstacker.ui.home.HomeScreenContent
@@ -24,25 +27,33 @@ class HomeScreenTest {
     fun homeScreenDisplaysTabsAndTriggersNavigation() {
         var wallpaperNavClicked = false
         var aboutNavClicked = false
+        var logsNavClicked = false
+        var savedSilentCommand: String? = null
 
         composeTestRule.setContent {
             SmsTrackerTheme {
                 HomeScreenContent(
                     uiState = HomeUiState(settings = AppSettings(), wallpaperExists = false),
                     onSoundToggle = { _, _ -> },
-                    onSoundCommandChange = { _, _ -> },
+                    onSoundCommandChange = { _, value -> savedSilentCommand = value },
                     onLocationToggle = {},
                     onWallpaperToggle = {},
                     onFindPhoneCommandChange = {},
                     onNavigateToSetWallpaper = { wallpaperNavClicked = true },
-                    onNavigateToAbout = { aboutNavClicked = true }
+                    onNavigateToAbout = { aboutNavClicked = true },
+                    onNavigateToLogs = { logsNavClicked = true }
                 )
             }
         }
 
-        // Tab 0: Audio Alerts
+        // Tab 0: Audio Alerts + explicit Save button
         composeTestRule.onNodeWithText("Sound & Vibration").assertIsDisplayed()
         composeTestRule.onNodeWithTag("switch_silent").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_silent").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("input_silent").performTextReplacement("#quiet")
+        assertEquals(null, savedSilentCommand)
+        composeTestRule.onNodeWithTag("save_silent").assertIsEnabled().performClick()
+        assertEquals("#quiet", savedSilentCommand)
 
         // Tab 1: Recovery
         composeTestRule.onNodeWithTag("tab_recovery").performClick()
@@ -50,6 +61,9 @@ class HomeScreenTest {
         composeTestRule.onNodeWithTag("switch_location").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_set_wallpaper").performClick()
         assertTrue(wallpaperNavClicked)
+
+        composeTestRule.onNodeWithTag("logs_button").performClick()
+        assertTrue(logsNavClicked)
 
         composeTestRule.onNodeWithTag("about_button").performClick()
         assertTrue(aboutNavClicked)
@@ -59,6 +73,7 @@ class HomeScreenTest {
     fun simGuardTabDisplaysControlsTriggerSelectorAndStopBanner() {
         var selectedCondition: SimTriggerCondition? = null
         var stopClicked = false
+        var viewAllLogsClicked = false
 
         composeTestRule.setContent {
             SmsTrackerTheme {
@@ -76,7 +91,8 @@ class HomeScreenTest {
                     onSimTriggerConditionChange = { selectedCondition = it },
                     onStopSimAlarm = { stopClicked = true },
                     onNavigateToSetWallpaper = {},
-                    onNavigateToAbout = {}
+                    onNavigateToAbout = {},
+                    onNavigateToLogs = { viewAllLogsClicked = true }
                 )
             }
         }
@@ -89,6 +105,9 @@ class HomeScreenTest {
         composeTestRule.onNodeWithTag("switch_sim_removal").assertIsDisplayed()
         composeTestRule.onNodeWithTag("chip_trigger_both").performClick()
         assertEquals(SimTriggerCondition.BOTH, selectedCondition)
+
+        composeTestRule.onNodeWithTag("view_all_logs_button").performClick()
+        assertTrue(viewAllLogsClicked)
 
         composeTestRule.onNodeWithTag("how_it_works_sim_toggle").performClick()
         composeTestRule.onNodeWithText("Waits 3 seconds to ignore quick tray bumps before acting.", substring = true)
